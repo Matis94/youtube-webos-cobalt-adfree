@@ -9,16 +9,20 @@
 namespace starboard {
 namespace webos {
 
-// Copies stdout and stderr into the log buffer (still writing them where
-// they went before) and starts the HTTP server on its own thread. Safe to
-// call once, early in main(); a failure only logs and leaves the app as is.
-// YTAF_NETLOG=0 in the environment turns it off.
+// Starts the HTTP server and a reader that follows Cobalt's log file
+// (/tmp/cobalt-starterless.log, where main.cc sends stdout/stderr), each on a
+// thread of its own. Safe to call once, early in main(); a failure leaves the
+// app as is. YTAF_NETLOG=0 in the environment turns it off.
 void StartYtafLogServer();
 
-// For a process of its own (tools/ytaf-launcher): serves the page and copies
-// what arrives on read_fd into the buffer and on to original_fd, until
-// read_fd reaches its end. Returns false when no port was free.
-bool RunYtafLogDaemon(int read_fd, int original_fd);
+// For a process of its own (tools/ytaf-launcher): the same, on the calling
+// thread, until the process is ended, following the log file from byte
+// log_start (its size before Cobalt started; -1: its size now). Returns false
+// when no port was free.
+bool RunYtafLogDaemon(long long log_start);
+
+// The log file's size now: taken by the launcher before Cobalt starts.
+long long YtafLogFileSizeNow();
 
 }  // namespace webos
 }  // namespace starboard

@@ -19,6 +19,7 @@
 #include <net/if.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
@@ -59,56 +60,51 @@ std::string Timestamp() {
   return out;
 }
 
-// --- stdout/stderr ---------------------------------------------------------
+// --- Cobalt's log file --------------------------------------------------------
+//
+// main.cc sends stdout and stderr to /tmp/cobalt-starterless.log (freopen)
+// and trims it at 16 MiB to the newest 8 MiB. The page follows that file
+// from where it ended when the server started, i.e. from this run.
 
-void CopyOutput(int read_fd, int original_fd) {
-  std::string pending;
-  char chunk[4096];
-  for (;;) {
-    const ssize_t n = read(read_fd, chunk, sizeof(chunk));
-    if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) break;
-    if (original_fd >= 0) {
-      ssize_t off = 0;
-      while (off < n) {
-        const ssize_t w = write(original_fd, chunk + off, n - off);
-        if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) break;
-        off += w;
-      }
-    }
-    pending.append(chunk, static_cast<size_t>(n));
-    size_t nl;
-    while ((nl = pending.find('\n')) != std::string::npos) {
-      Buffer()->Add(Timestamp() + pending.substr(0, nl));
-      pending.erase(0, nl + 1);
-    }
-    if (pending.size() > ytaf_log::kMaxLineLength) {
-      Buffer()->Add(Timestamp() + pending);
-      pending.clear();
-    }
-  }
+constexpr char kCobaltLog[] = "/tmp/cobalt-starterless.log";
+
+off_t FileSize(const char* path) {
+  struct stat st;
+  return stat(path, &st) == 0 ? st.st_size : 0;
 }
 
-bool CaptureOutput() {
-  int fds[2];
-  if (pipe(fds) != 0) return false;
-  const int original = dup(STDERR_FILENO);
-  fflush(stdout);
-  fflush(stderr);
-  if (dup2(fds[1], STDOUT_FILENO) < 0 || dup2(fds[1], STDERR_FILENO) < 0) {
-    if (original >= 0) {
-      dup2(original, STDERR_FILENO);
-      close(original);
+// Follows `path` from byte `pos` (its size before this run wrote to it).
+void FollowFile(const char* path, off_t pos) {
+  std::string pending;
+  char chunk[8192];
+  for (;;) {
+    const int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+      usleep(500 * 1000);
+      continue;
     }
-    close(fds[0]);
-    close(fds[1]);
-    return false;
+    struct stat st;
+    if (fstat(fd, &st) == 0) {
+      if (st.st_size < pos) pos = st.st_size;  // trimmed: carry on from the end
+      while (pos < st.st_size) {
+        const ssize_t n = pread(fd, chunk, sizeof(chunk), pos);
+        if (n <= 0) break;
+        pos += n;
+        pending.append(chunk, static_cast<size_t>(n));
+        size_t nl;
+        while ((nl = pending.find('\n')) != std::string::npos) {
+          if (nl > 0) Buffer()->Add(Timestamp() + pending.substr(0, nl));
+          pending.erase(0, nl + 1);
+        }
+        if (pending.size() > ytaf_log::kMaxLineLength) {
+          Buffer()->Add(Timestamp() + pending);
+          pending.clear();
+        }
+      }
+    }
+    close(fd);
+    usleep(500 * 1000);
   }
-  close(fds[1]);
-  setvbuf(stdout, nullptr, _IOLBF, 0);
-  std::thread(CopyOutput, fds[0], original).detach();
-  return true;
 }
 
 // --- HTTP --------------------------------------------------------------------
@@ -297,16 +293,20 @@ void Serve(int listen_fd) {
 
 }  // namespace
 
-bool RunYtafLogDaemon(int read_fd, int original_fd) {
+long long YtafLogFileSizeNow() { return static_cast<long long>(FileSize(kCobaltLog)); }
+
+bool RunYtafLogDaemon(long long log_start) {
   const int listen_fd = Listen();
   if (listen_fd < 0) return false;
-  std::thread(Serve, listen_fd).detach();
   Buffer()->Add(Timestamp() + "[YTAF] log server (launcher): port " + std::to_string(g_port));
   for (const std::string& ip : LocalAddresses()) {
     Buffer()->Add(Timestamp() + "[YTAF] log server: http://" + ip + ":" + std::to_string(g_port) +
                   "/logyt");
   }
-  CopyOutput(read_fd, original_fd);
+  std::thread(FollowFile, kCobaltLog,
+              log_start >= 0 ? static_cast<off_t>(log_start) : FileSize(kCobaltLog))
+      .detach();
+  Serve(listen_fd);
   return true;
 }
 
@@ -316,17 +316,12 @@ void StartYtafLogServer() {
   started = true;
   const char* env = std::getenv("YTAF_NETLOG");
   if (env && std::strcmp(env, "0") == 0) return;
-
-  const bool captured = CaptureOutput();
+  const off_t log_start = FileSize(kCobaltLog);  // before main.cc's freopen
   const int listen_fd = Listen();
-  if (listen_fd < 0) {
-    std::fprintf(stderr, "[YTAF] log server: no free port %d-%d\n", ytaf_log::kFirstPort,
-                 ytaf_log::kFirstPort + ytaf_log::kPortCount - 1);
-    return;
-  }
+  if (listen_fd < 0) return;
+  std::thread(FollowFile, kCobaltLog, log_start).detach();
   std::thread(Serve, listen_fd).detach();
-  std::fprintf(stderr, "[YTAF] log server: http://<tv-ip>:%d/logyt (output %s)\n", g_port,
-               captured ? "captured" : "not captured");
+  std::fprintf(stderr, "[YTAF] log server: port %d\n", g_port);
   for (const std::string& ip : LocalAddresses()) {
     std::fprintf(stderr, "[YTAF] log server: http://%s:%d/logyt\n", ip.c_str(), g_port);
   }
