@@ -297,6 +297,19 @@ void Serve(int listen_fd) {
 
 }  // namespace
 
+bool RunYtafLogDaemon(int read_fd, int original_fd) {
+  const int listen_fd = Listen();
+  if (listen_fd < 0) return false;
+  std::thread(Serve, listen_fd).detach();
+  Buffer()->Add(Timestamp() + "[YTAF] log server (launcher): port " + std::to_string(g_port));
+  for (const std::string& ip : LocalAddresses()) {
+    Buffer()->Add(Timestamp() + "[YTAF] log server: http://" + ip + ":" + std::to_string(g_port) +
+                  "/logyt");
+  }
+  CopyOutput(read_fd, original_fd);
+  return true;
+}
+
 void StartYtafLogServer() {
   static bool started = false;
   if (started) return;

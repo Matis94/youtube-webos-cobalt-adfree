@@ -15,6 +15,11 @@ namespace webos {
 // YTAF_NETLOG=0 in the environment turns it off.
 void StartYtafLogServer();
 
+// For a process of its own (tools/ytaf-launcher): serves the page and copies
+// what arrives on read_fd into the buffer and on to original_fd, until
+// read_fd reaches its end. Returns false when no port was free.
+bool RunYtafLogDaemon(int read_fd, int original_fd);
+
 }  // namespace webos
 }  // namespace starboard
 

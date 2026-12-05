@@ -17,12 +17,21 @@
   runs on its own thread on the first free port of 8099–8109. `YTAF_NETLOG=0` in the environment turns it off.
 - **Web app (`webapp/src/net-log.js`)**: a gold Cobalt does not log JavaScript's console, so `console.*`, uncaught
   errors and rejected promises are sent in batches to `POST http://127.0.0.1:<port>/logyt/push`. Cobalt allows plain
-  http to localhost in every build, and the CSP patch (`cobalt-patches/cobalt-23.lts.6.patch`) lists
-  `http://127.0.0.1:*`. The switch in the menu (on by default) stops it. On a Cobalt without the server it gives up
+  http to localhost in every build, YouTube's own CSP for Cobalt already lists `http://127.0.0.1:*`, and the CSP
+  patch (`cobalt-patches/cobalt-23.lts.6.patch`) adds it too. The switch in the menu (on by default) stops it. On a Cobalt without the server it gives up
   after a few tries.
 - `[ytaf appearance]` lines report the logo and OLED-Care state 8 s and 30 s after start, after each change and on
   page changes: classes on `<html>`, every `ytlr-logo-entity` with its classes, inline style and computed
   visibility/opacity/display, the injected `<style>` elements and their rule counts.
+
+## On an existing runtime: ytaf-launcher
+
+Until a Cobalt runtime with the server is built, `tools/ytaf-launcher` gives the same page on the current one:
+`appinfo.json`'s `main` points to it, it forks the log server (the same `ytaf_log_server.cc`) and then `exec`s
+`./cobalt` with the same arguments, so webOS keeps the PID it launched. Cobalt's stdout/stderr go through the
+server; the server ends with Cobalt. Build it with `scripts/build-ytaf-launcher.sh` (static ARMv7, soft-float ABI)
+and add it with `scripts/repack-release-ipk.py`. With the built-in server, the launcher is not needed: the second
+server finds 8099 taken and the web app talks to the first one that answers.
 
 ## Privacy
 
