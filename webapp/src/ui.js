@@ -534,42 +534,6 @@ export function userScriptStartUI() {
   });
   pages.diagnostics.appendChild(networkLogUrl);
 
-  // Edge test: a red line on the window's outermost pixels, a green one 10 px
-  // in, with marks every 10 px from the left; shows where the app's picture
-  // starts against the panel's edge (not kept across starts).
-  let edgeFrame = null;
-  pages.diagnostics.appendChild(
-    checkboxTools.add('__edge_frame', text('edgeFrame'), false, (on) => {
-      if (on && !edgeFrame) {
-        edgeFrame = document.createElement('div');
-        Object.assign(edgeFrame.style, {
-          position: 'fixed', left: '0px', top: '0px', width: `${window.innerWidth}px`,
-          height: `${window.innerHeight}px`, boxSizing: 'border-box', border: '2px solid #ff0000',
-          pointerEvents: 'none', zIndex: '2147483646'
-        });
-        const inner = document.createElement('div');
-        Object.assign(inner.style, {
-          position: 'absolute', left: '8px', top: '8px', right: '8px', bottom: '8px',
-          border: '2px solid #00ff00'
-        });
-        edgeFrame.appendChild(inner);
-        for (let x = 0; x <= 60; x += 10) {
-          const mark = document.createElement('div');
-          Object.assign(mark.style, {
-            position: 'absolute', left: `${x}px`, top: '45%', width: '1px', height: '10%',
-            background: x % 50 === 0 ? '#ffff00' : '#ffffff'
-          });
-          edgeFrame.appendChild(mark);
-        }
-        (document.body || document.documentElement).appendChild(edgeFrame);
-        console.info('[ytaf pointer] edge frame on: window ' + window.innerWidth + 'x' + window.innerHeight);
-      } else if (!on && edgeFrame) {
-        if (edgeFrame.parentNode) edgeFrame.parentNode.removeChild(edgeFrame);
-        edgeFrame = null;
-      }
-    })
-  );
-
   menuContent = document.createElement('div');
   menuContent.classList.add('ytaf-ui-content');
   menuContent.style.position = 'relative';

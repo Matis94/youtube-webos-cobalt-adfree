@@ -126,10 +126,6 @@ html.oled-theme-active.ytaf-shelf-25 .Jx9xPc { background-color: rgba(0, 0, 0, 0
 html.oled-theme-active.ytaf-shelf-0 .Jx9xPc { background-color: rgba(0, 0, 0, 0) !important; }
 #ytaf-dim-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #000; pointer-events: none; z-index: 999; display: none; }
 .ytaf-notification-container.oled-care .message { background-color: #000 !important; box-shadow: none !important; color: #cccccc !important; }
-.ytaf-probe-plain::before { content: ""; display: block; background-image: linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6)); }
-.ytaf-probe-imp::before { content: ""; display: block; background-image: linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6)) !important; }
-html.oled-theme-active .ytaf-probe-gated::before { content: ""; display: block; background-image: linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6)); }
-html.oled-theme-active .ytaf-probe-gimp::before { content: ""; display: block; background-image: linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6)) !important; }
 /* Subtitles (subtitles-core.mjs) */
 html.ytaf-subs-raised .ytp-caption-window-container .caption-window { transform: translateY(-8vh) !important; }
 html.ytaf-subs-high .ytp-caption-window-container .caption-window { transform: translateY(-16vh) !important; }

@@ -84,8 +84,7 @@ export default {
     background_black50: "Black 50%",
     background_black75: "Black 75%",
     background_black100: "Black 100%",
-    subtitlesHint: "Font and size stay in YouTube's own subtitle settings (kept now). Delay and translation apply to the next subtitles loaded.",
-    edgeFrame: "Edge test frame (red = outermost app pixel)"
+    subtitlesHint: "Font and size stay in YouTube's own subtitle settings (kept now). Delay and translation apply to the next subtitles loaded."
   },
   sponsorBlock: {
     sponsor: 'sponsor',

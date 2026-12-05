@@ -776,96 +776,6 @@ function logReport(reason) {
 // staticCss() is what scripts/gen-appearance-css.mjs writes to
 // src/appearance.generated.css (see Gates).
 
-// --- ::before probe ------------------------------------------------------------
-//
-// Which ::before rules the engine applies (the channel page's grey fade is a
-// ::before of ytlr-surface-page.Vdm04.fB5tAb): a hidden element per variant,
-// its ::before background-image read back and logged once.
-const PROBE_IMAGE = 'linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))';
-const PROBES = [
-  ['plain', 'ytaf-probe-plain', ''],
-  ['important', 'ytaf-probe-imp', ' !important'],
-  ['gated', 'ytaf-probe-gated', ''],
-  ['gated-important', 'ytaf-probe-gimp', ' !important']
-];
-
-export function pseudoProbeCss() {
-  const lines = PROBES.map(([name, cls, imp]) => {
-    const sel = name.startsWith('gated') ? `html.${OLED_CLASS} .${cls}::before` : `.${cls}::before`;
-    return `${sel} { content: ""; display: block; background-image: ${PROBE_IMAGE}${imp}; }`;
-  });
-  return lines.join('\n');
-}
-
-function probeOne(classes) {
-  const el = document.createElement('div');
-  el.className = classes;
-  el.style.position = 'absolute';
-  el.style.left = '-9999px';
-  el.style.width = '10px';
-  el.style.height = '10px';
-  document.body.appendChild(el);
-  let image = '';
-  try {
-    image = window.getComputedStyle(el, '::before').backgroundImage || '';
-  } catch (err) {
-    image = 'error';
-  }
-  document.body.removeChild(el);
-  if (image.indexOf('1, 2, 3') !== -1) return 'yes';
-  if (image.indexOf('rgba(0, 0, 0') !== -1 || image.indexOf('rgb(0, 0, 0)') !== -1) return 'black';
-  if (image.indexOf('15, 15, 15') !== -1) return 'grey';
-  return image ? image.slice(0, 30) : 'none';
-}
-
-export function runPseudoProbe() {
-  if (!document.body) return '';
-  const parts = PROBES.map(([name, cls]) => `${name}=${probeOne(cls)}`);
-  // The real case: YouTube's grey rule against ours.
-  parts.push(`channel=${probeOne('Vdm04 fB5tAb')}`);
-  const line = `[ytaf appearance] pseudo probe (oled=${ROOT().classList.contains(OLED_CLASS) ? 1 : 0}): ${parts.join(' ')}`;
-  console.info(line);
-  return line;
-}
-
-// --- Pointer reach (log) ---------------------------------------------------------
-//
-// Where the Magic Remote pointer gets to, against the window and the page's
-// boxes: tells a strip outside the app's surface from a black page element.
-export function installPointerReport() {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let changed = false;
-  const onMove = (evt) => {
-    const x = evt.clientX;
-    const y = evt.clientY;
-    if (typeof x !== 'number' || typeof y !== 'number') return;
-    if (x < minX) { minX = x; changed = true; }
-    if (x > maxX) { maxX = x; changed = true; }
-    if (y < minY) { minY = y; changed = true; }
-    if (y > maxY) { maxY = y; changed = true; }
-  };
-  window.addEventListener('mousemove', onMove, true);
-  window.addEventListener('pointermove', onMove, true);
-  const box = (sel) => {
-    const el = document.querySelector(sel);
-    if (!el || !el.getBoundingClientRect) return `${sel}=-`;
-    const r = el.getBoundingClientRect();
-    return `${sel}=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
-  };
-  setInterval(() => {
-    if (!changed) return;
-    changed = false;
-    console.info(
-      `[ytaf pointer] x=${minX}..${maxX} y=${minY}..${maxY} | window=${window.innerWidth}x${window.innerHeight} ` +
-        `screen=${window.screen ? window.screen.width + 'x' + window.screen.height : '-'} dpr=${window.devicePixelRatio} | ` +
-        [box('html'), box('body'), box('ytlr-app'), box('ytlr-guide-response'), box('.ytLrGuideResponseMask'), box('ytlr-surface-page')].join(' ')
-    );
-  }, 3000);
-}
-
 export function staticCss() {
   return (
     [
@@ -874,7 +784,6 @@ export function staticCss() {
       oledCss(),
       shelfOpacityCss(),
       ownUiCss(),
-      pseudoProbeCss(),
       subtitleCss()
     ].join('\n') + '\n'
   );
@@ -898,18 +807,6 @@ export function initAppearance() {
   syncUiBrightness();
 
   setTimeout(() => logReport('start+8s'), 8000);
-  try {
-    installPointerReport();
-  } catch (err) {
-    console.warn('[ytaf pointer] report failed', err);
-  }
-  setTimeout(() => {
-    try {
-      runPseudoProbe();
-    } catch (err) {
-      console.warn('[ytaf appearance] pseudo probe failed', err);
-    }
-  }, 9000);
   setTimeout(() => logReport('start+30s'), 30000);
   onConfigChange(['logoStyle', 'enableOledCareMode'], (key) =>
     setTimeout(() => logReport(`changed ${key}`), 800)

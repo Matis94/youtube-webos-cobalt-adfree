@@ -7,8 +7,6 @@
 --webapp       replaces adblockMain.js/.css and adblockPreload.js
 --assets       replaces icon.png/largeIcon.png and sets appinfo's title and
                iconColor
---appinfo K=V  sets an appinfo.json key (repeatable; JSON values allowed),
-               e.g. --appinfo resolution=1920x1080
 --preload-lib  adds the library to the app's lib/ and to cobalt's DT_NEEDED
                (patchelf), for the local-network log page on a runtime built
                without it (scripts/build-ytaf-log-preload.sh, docs/network-log.md)
@@ -36,7 +34,6 @@ parser.add_argument('out', type=Path)
 parser.add_argument('--webapp', type=Path, required=True)
 parser.add_argument('--assets', type=Path)
 parser.add_argument('--preload-lib', type=Path)
-parser.add_argument('--appinfo', action='append', default=[])
 args = parser.parse_args()
 
 now = int(time.time())
@@ -89,17 +86,10 @@ replaced, delta = set(), [0]
 
 def edit_data(m, payload):
     key = m.name.lstrip('./')
-    if key == APP + 'appinfo.json' and (args.assets or args.appinfo):
+    if key == APP + 'appinfo.json' and args.assets:
         info = json.loads(payload)
-        if args.assets:
-            info['title'] = 'YouTube'
-            info['iconColor'] = '#FFFFFF'
-        for item in args.appinfo:
-            k, _, v = item.partition('=')
-            try:
-                info[k] = json.loads(v)
-            except ValueError:
-                info[k] = v
+        info['title'] = 'YouTube'
+        info['iconColor'] = '#FFFFFF'
         replace[key] = (json.dumps(info, indent=2, ensure_ascii=False) + '\n').encode()
     if key == APP + 'cobalt' and preload is not None:
         replace[key] = patch_cobalt(payload)
