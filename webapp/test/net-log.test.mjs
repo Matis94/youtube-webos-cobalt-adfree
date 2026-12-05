@@ -70,15 +70,15 @@ test('formatLine joins arguments, objects as JSON, errors with message', () => {
 
 test('console calls are sent to the first answering port, in one batch', async () => {
   server = (method, url) => {
-    if (url === 'http://127.0.0.1:8099/logyt/info')
+    if (url === 'http://127.0.0.1:8100/logyt/info')
       return { status: 404, text: '' };
-    if (url === 'http://127.0.0.1:8100/logyt/info') {
+    if (url === 'http://127.0.0.1:8101/logyt/info') {
       return {
         status: 200,
-        text: '{"port":8100,"urls":["http://192.168.0.167:8100/logyt"]}'
+        text: '{"port":8101,"urls":["http://192.168.0.167:8101/logyt"]}'
       };
     }
-    if (method === 'POST' && url === 'http://127.0.0.1:8100/logyt/push')
+    if (method === 'POST' && url === 'http://127.0.0.1:8101/logyt/push')
       return { status: 204, text: '' };
     return { status: 0, text: '' };
   };
@@ -96,8 +96,8 @@ test('console calls are sent to the first answering port, in one batch', async (
   });
 
   await tick(); // discovery
-  assert.equal(announced, 'http://192.168.0.167:8100/logyt');
-  assert.equal(netLog.getNetLogUrl(), 'http://192.168.0.167:8100/logyt');
+  assert.equal(announced, 'http://192.168.0.167:8101/logyt');
+  assert.equal(netLog.getNetLogUrl(), 'http://192.168.0.167:8101/logyt');
   await tick(); // push
   const push = sent.filter((r) => r.method === 'POST');
   assert.equal(push.length, 1);

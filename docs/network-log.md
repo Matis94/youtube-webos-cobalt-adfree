@@ -1,20 +1,23 @@
 # Log on the local network
 
-`http://<tv-ip>:8099/logyt` shows the app's log live, from a phone or a computer on the same network, the way Nuvio's
+`http://<tv-ip>:8100/logyt` shows the app's log live, from a phone or a computer on the same network, the way Nuvio's
 `logrede.c` does. The address is also shown at the bottom of the GREEN menu, under *Log on the local network*.
 
 | Address | What |
 |---|---|
 | `/logyt` | The page: live, auto-scrolling, colour by level, pause, filter, download |
 | `/logyt.txt` | The text; `?since=N` returns only lines after N (header `X-Next`) |
-| `/logyt/info` | `{"port":8099,"urls":["http://192.168.0.167:8099/logyt"]}` |
+| `/logyt/info` | `{"port":8100,"urls":["http://192.168.0.167:8100/logyt"]}` |
 | `POST /logyt/push` | Lines from the web app; accepted from `127.0.0.1` only |
+
+Ports 8100–8109 (the first free one), never 8099: that is Nuvio's log page, and YouTube stays running in the
+background on webOS, so it would hold Nuvio's port. `/log` on this server says where Nuvio's log is.
 
 ## How it works
 
 - **Native (`cobalt-platform/webos/arm/ytaf_log_server.cc`)**, started first thing in `main()`: follows Cobalt's log
   file `/tmp/cobalt-starterless.log` (where `main.cc` sends stdout/stderr) from this run's first line into a buffer
-  of the last 4000 lines, and runs an HTTP/1.0 server on its own thread on the first free port of 8099–8109.
+  of the last 4000 lines, and runs an HTTP/1.0 server on its own thread on the first free port of 8100–8109.
   `YTAF_NETLOG=0` in the environment turns it off.
 - **Web app (`webapp/src/net-log.js`)**: a gold Cobalt does not log JavaScript's console, so `console.*`, uncaught
   errors and rejected promises are sent in batches to `POST http://127.0.0.1:<port>/logyt/push`. Cobalt allows plain

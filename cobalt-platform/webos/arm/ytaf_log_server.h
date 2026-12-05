@@ -1,6 +1,6 @@
 // Copyright 2026 The YTAF Authors. All Rights Reserved.
 //
-// Local-network log page: http://<tv-ip>:8099/logyt (see
+// Local-network log page: http://<tv-ip>:8100/logyt (see
 // ytaf_log_server_core.h for the rules).
 
 #ifndef STARBOARD_WEBOS_ARM_YTAF_LOG_SERVER_H_

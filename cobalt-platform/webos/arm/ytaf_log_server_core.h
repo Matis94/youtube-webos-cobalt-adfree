@@ -1,6 +1,6 @@
 // Copyright 2026 The YTAF Authors. All Rights Reserved.
 //
-// Local-network log page (http://<tv-ip>:8099/logyt), modelled on Nuvio's
+// Local-network log page (http://<tv-ip>:8100/logyt), modelled on Nuvio's
 // logrede.c: the logic that does not touch sockets or threads, kept in a
 // header so scripts/test-ytaf-log-server.cc can test it on a desktop.
 //
@@ -31,8 +31,10 @@ namespace starboard {
 namespace webos {
 namespace ytaf_log {
 
-constexpr int kFirstPort = 8099;
-constexpr int kPortCount = 11;  // 8099..8109: the first free one is used.
+// 8100..8109, the first free one. Not 8099: that is Nuvio's log page, and
+// YouTube stays running in the background, so it would hold Nuvio's port.
+constexpr int kFirstPort = 8100;
+constexpr int kPortCount = 10;
 constexpr size_t kMaxLines = 4000;
 constexpr size_t kMaxLineLength = 2000;
 constexpr size_t kMaxRequestBytes = 256 * 1024;
@@ -267,7 +269,7 @@ inline uint64_t QuerySince(const std::string& query) {
   return 0;
 }
 
-enum class Route { kPage, kText, kInfo, kPush, kNotFound, kMethodNotAllowed, kForbidden };
+enum class Route { kPage, kText, kInfo, kPush, kOtherApp, kNotFound, kMethodNotAllowed, kForbidden };
 
 inline Route Classify(const Request& r, bool from_loopback) {
   if (r.path == "/logyt" || r.path == "/logyt/") {
@@ -283,6 +285,8 @@ inline Route Classify(const Request& r, bool from_loopback) {
     if (r.method != "POST") return Route::kMethodNotAllowed;
     return from_loopback ? Route::kPush : Route::kForbidden;
   }
+  // Nuvio's page (/log, /log.txt): another app's log, on its own port.
+  if (r.path == "/log" || r.path == "/log.txt") return Route::kOtherApp;
   return Route::kNotFound;
 }
 

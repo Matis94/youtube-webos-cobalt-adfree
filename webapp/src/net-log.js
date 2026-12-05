@@ -1,5 +1,5 @@
 /**
- * The web app's side of the local-network log page (http://<tv-ip>:8099/logyt,
+ * The web app's side of the local-network log page (http://<tv-ip>:8100/logyt,
  * served by cobalt-platform/webos/arm/ytaf_log_server.cc).
  *
  * A gold Cobalt does not log JavaScript's console, so console.log/info/warn/
@@ -13,8 +13,9 @@
  */
 import { configRead } from './config.js';
 
-const FIRST_PORT = 8099;
-const PORT_COUNT = 11;
+// 8100..8109 (ytaf_log_server_core.h); 8099 is Nuvio's.
+const FIRST_PORT = 8100;
+const PORT_COUNT = 10;
 const FLUSH_MS = 1000;
 const MAX_QUEUE = 2000;
 const MAX_BATCH = 300;
@@ -87,7 +88,7 @@ function request(method, url, body, done) {
   }
 }
 
-// Finds the server's port (the first free of 8099..8109) and its address.
+// Finds the server's port (the first free of 8100..8109) and its address.
 function discover(done) {
   let port = FIRST_PORT;
   const next = () => {

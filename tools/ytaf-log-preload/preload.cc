@@ -1,4 +1,4 @@
-// libytaflog.so: the local-network log page (http://<tv-ip>:8099/logyt)
+// libytaflog.so: the local-network log page (http://<tv-ip>:8100/logyt)
 // inside a Cobalt runtime that was built without it.
 //
 // scripts/repack-release-ipk.py puts this library in the app's lib/ (the

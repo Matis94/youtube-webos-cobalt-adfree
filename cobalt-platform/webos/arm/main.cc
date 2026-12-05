@@ -54,7 +54,7 @@ void ApplySystemLocale() {
 }
 
 extern "C" SB_EXPORT_PLATFORM int main(int argc, char** argv) {
-  // http://<tv-ip>:8099/logyt: stdout/stderr and the web app's console, on
+  // http://<tv-ip>:8100/logyt: stdout/stderr and the web app's console, on
   // the local network only (ytaf_log_server_core.h). First, so it has every
   // line from the start; YTAF_NETLOG=0 turns it off.
   starboard::webos::StartYtafLogServer();

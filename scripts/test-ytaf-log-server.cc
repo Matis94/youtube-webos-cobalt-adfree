@@ -102,6 +102,10 @@ void TestRequests() {
   page.method = "GET";
   page.path = "/etc/passwd";
   assert(ytaf_log::Classify(page, false) == Route::kNotFound);
+  page.path = "/log";
+  assert(ytaf_log::Classify(page, false) == Route::kOtherApp);
+  // Never Nuvio's port.
+  assert(ytaf_log::kFirstPort > 8099 || ytaf_log::kFirstPort + ytaf_log::kPortCount <= 8099);
 }
 
 }  // namespace

@@ -1,6 +1,6 @@
 // Copyright 2026 The YTAF Authors. All Rights Reserved.
 //
-// Local-network log page: http://<tv-ip>:8099/logyt, modelled on Nuvio's
+// Local-network log page: http://<tv-ip>:8100/logyt, modelled on Nuvio's
 // logrede.c. Two threads of its own, never the renderer's:
 //
 //   - a reader that copies everything written to stdout/stderr (Starboard's
@@ -261,6 +261,12 @@ void Handle(int fd, uint32_t peer) {
       return;
     case Route::kMethodNotAllowed:
       Respond(fd, 405, "Method Not Allowed", "text/plain", "GET only\n");
+      return;
+    case Route::kOtherApp:
+      Respond(fd, 404, "Not Found", "text/plain; charset=utf-8",
+              "This is YouTube webOS Cobalt AdFree's log: /logyt on this port.\n"
+              "Nuvio's log is on its own port: 8099, or the address in Nuvio's settings\n"
+              "(Settings > About & help > Log) when 8099 was taken.\n");
       return;
     case Route::kNotFound:
       Respond(fd, 404, "Not Found", "text/plain", "try /logyt\n");
