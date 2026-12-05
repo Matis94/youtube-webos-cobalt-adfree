@@ -58,6 +58,7 @@ export function userScriptStartUI() {
   let menuViewport = null;
   let heldDirection = null;
   let heldDirectionAt = 0;
+  let heldMoveAt = 0;
   let directionMoveFrame = null;
   let heldActivationControl = null;
 
@@ -573,14 +574,209 @@ export function userScriptStartUI() {
     currentFocusIndex = -1;
   }
 
-  function switchTab(step) {
+  // --- Remote navigation ------------------------------------------------------
+  // Three zones: 'content' (the page's rows), 'tabs' (the column on the left)
+  // and 'picker' (the list a choice opens). Content: Up/Down rows, Left to the
+  // tabs, OK toggles a switch or opens a choice's list (Right too). Tabs:
+  // Up/Down change the page, Right or OK go into it. Picker: Up/Down (held:
+  // fast), OK picks, Back or Left closes it unchanged.
+  let menuZone = 'content';
+  let picker = null;
+  const PICKER_ROW = 50;
+
+  function setZone(zone) {
+    menuZone = zone;
+    tabElements.forEach((tab, i) => {
+      if (zone === 'tabs' && i === activeTab) tab.classList.add('ytaf-tab-focus');
+      else tab.classList.remove('ytaf-tab-focus');
+    });
+    if (zone === 'tabs') {
+      counter.textContent = text(TAB_LABELS[TABS[activeTab]]);
+    }
+  }
+
+  function enterTabs() {
     const focused = document.activeElement;
     if (focused && pages[TABS[activeTab]].contains(focused)) {
       tabFocus[activeTab] = focused.tabIndex;
+      if (typeof focused.blur === 'function') focused.blur();
     }
-    showTab(activeTab + step);
-    window.requestAnimationFrame(() => focusMenuItem(tabFocus[activeTab] || 0));
+    uiContainer.focus();
+    setZone('tabs');
   }
+
+  function enterContent() {
+    setZone('content');
+    focusMenuItem(tabFocus[activeTab] || 0);
+  }
+
+  function pickerScroll() {
+    if (!picker) return;
+    const visible = Math.max(1, Math.floor(picker.viewport.clientHeight / PICKER_ROW));
+    if (picker.index < picker.offset) picker.offset = picker.index;
+    if (picker.index >= picker.offset + visible) picker.offset = picker.index - visible + 1;
+    picker.offset = Math.max(0, Math.min(picker.offset, picker.rows.length - visible));
+    picker.list.style.top = `${-picker.offset * PICKER_ROW}px`;
+    picker.rows.forEach((row, i) => {
+      if (i === picker.index) row.classList.add('ytaf-picker-hl');
+      else row.classList.remove('ytaf-picker-hl');
+    });
+    picker.count.textContent = `${picker.index + 1}/${picker.rows.length}`;
+  }
+
+  function openPicker(name) {
+    const control = document.getElementById(name);
+    const state = choiceTools.get(name);
+    if (!control || !state || !state.options.length) return;
+    closePicker();
+    const wrapper = control.parentElement;
+    const label = wrapper && wrapper.querySelector('.desc');
+
+    const box = document.createElement('div');
+    box.classList.add('ytaf-picker');
+    const head = document.createElement('div');
+    head.classList.add('ytaf-picker-head');
+    const headTitle = document.createElement('div');
+    headTitle.classList.add('ytaf-picker-title');
+    headTitle.textContent = label ? label.textContent : '';
+    const count = document.createElement('div');
+    count.classList.add('ytaf-picker-count');
+    head.appendChild(headTitle);
+    head.appendChild(count);
+    box.appendChild(head);
+
+    const viewport = document.createElement('div');
+    viewport.classList.add('ytaf-picker-viewport');
+    viewport.style.position = 'relative';
+    viewport.style.overflow = 'hidden';
+    const list = document.createElement('div');
+    list.style.position = 'relative';
+    list.style.top = '0';
+    const rows = state.options.map((option) => {
+      const row = document.createElement('div');
+      row.classList.add('ytaf-picker-row');
+      if (option.value === state.value) row.classList.add('ytaf-picker-current');
+      row.style.height = `${PICKER_ROW}px`;
+      row.style.lineHeight = `${PICKER_ROW}px`;
+      row.textContent = option.label;
+      list.appendChild(row);
+      return row;
+    });
+    viewport.appendChild(list);
+    box.appendChild(viewport);
+
+    // Over the page column, as tall as the list needs (up to the page).
+    const containerRect = uiContainer.getBoundingClientRect();
+    const pageRect = menuViewport.getBoundingClientRect();
+    const headHeight = 64;
+    const listHeight = Math.min(
+      rows.length * PICKER_ROW,
+      Math.max(PICKER_ROW * 3, Math.floor((pageRect.height - headHeight - 24) / PICKER_ROW) * PICKER_ROW)
+    );
+    viewport.style.height = `${listHeight}px`;
+    Object.assign(box.style, {
+      position: 'absolute',
+      left: `${Math.round(pageRect.left - containerRect.left + pageRect.width * 0.18)}px`,
+      top: `${Math.round(pageRect.top - containerRect.top)}px`,
+      width: `${Math.round(pageRect.width * 0.64)}px`,
+      zIndex: '5',
+      background: menuColors().oled ? '#000000' : '#0f0f0f'
+    });
+    uiContainer.appendChild(box);
+
+    const current = state.options.findIndex((option) => option.value === state.value);
+    picker = { name, box, viewport, list, rows, count, options: state.options, index: Math.max(0, current), offset: 0 };
+    setZone('picker');
+    pickerScroll();
+  }
+
+  function closePicker() {
+    if (!picker) return;
+    if (picker.box.parentNode) picker.box.parentNode.removeChild(picker.box);
+    const name = picker.name;
+    picker = null;
+    if (menuZone === 'picker') setZone('content');
+    const control = document.getElementById(name);
+    if (control && isContainerOpen()) {
+      control.focus();
+      updateCounter(control);
+    }
+  }
+
+  function pickerChoose() {
+    if (!picker) return;
+    const option = picker.options[picker.index];
+    const name = picker.name;
+    closePicker();
+    if (option) choiceTools.set(name, option.value);
+  }
+
+  choiceTools.setOpener((name) => {
+    if (isContainerOpen()) openPicker(name);
+  });
+
+  /** A direction key while the menu is open (after the repeat filter). */
+  function menuDirection(direction) {
+    if (menuZone === 'picker' && picker) {
+      if (direction === 'up' || direction === 'down') {
+        const step = direction === 'down' ? 1 : -1;
+        picker.index = (picker.index + step + picker.rows.length) % picker.rows.length;
+        pickerScroll();
+      } else if (direction === 'left') {
+        closePicker();
+      }
+      return;
+    }
+    if (menuZone === 'tabs') {
+      if (direction === 'up' || direction === 'down') {
+        showTab(activeTab + (direction === 'down' ? 1 : -1));
+        setZone('tabs');
+      } else if (direction === 'right') {
+        enterContent();
+      }
+      return;
+    }
+    if (direction === 'left') {
+      enterTabs();
+    } else if (direction === 'right') {
+      const focused = document.activeElement;
+      if (focused && focused.dataset && focused.dataset.ytafControl === 'choice') {
+        openPicker(focused.id);
+      }
+    } else {
+      queueDirectionMove(direction);
+    }
+  }
+
+  /** OK in the tabs or the picker; false: the content row handles it. */
+  function menuActivate() {
+    if (menuZone === 'picker' && picker) {
+      pickerChoose();
+      return true;
+    }
+    if (menuZone === 'tabs') {
+      enterContent();
+      return true;
+    }
+    return false;
+  }
+
+  /** Back: closes the picker, then leaves the tabs; false closes the menu. */
+  function menuBack() {
+    if (menuZone === 'picker' && picker) {
+      closePicker();
+      return true;
+    }
+    return false;
+  }
+
+  tabElements.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      closePicker();
+      showTab(i);
+      enterContent();
+    });
+  });
 
   (document.body || document.documentElement).appendChild(uiContainer);
 
@@ -713,6 +909,7 @@ export function userScriptStartUI() {
     uiContainer.scrollTop = 0;
 
     showTab(activeTab);
+    setZone('content');
 
     setTimeout(() => {
       focusMenuItem(tabFocus[activeTab] || 0);
@@ -728,6 +925,10 @@ export function userScriptStartUI() {
 
   function captureMenuFocus() {
     if (!isContainerOpen() || menuHasFocus()) {
+      return;
+    }
+    if (menuZone === 'tabs') {
+      uiContainer.focus();
       return;
     }
     focusMenuItem();
@@ -771,6 +972,8 @@ export function userScriptStartUI() {
     uiContainer.style.visibility = 'hidden';
     uiContainer.style.pointerEvents = 'none';
     heldDirection = null;
+    closePicker();
+    setZone('content');
     const menuFocus = document.activeElement;
     if (menuFocus && uiContainer.contains(menuFocus) && typeof menuFocus.blur === 'function') {
       menuFocus.blur();
@@ -846,19 +1049,21 @@ export function userScriptStartUI() {
         evt.preventDefault();
         evt.stopPropagation();
         const now = Date.now();
-        if (
-          evt.repeat ||
-          (heldDirection === direction && now - heldDirectionAt < 400)
-        ) {
+        if (heldDirection === direction) {
+          // Held (repeats, with or without the repeat flag): Up/Down move on
+          // after 400 ms, every 110 ms; Left/Right once per press.
+          const vertical = direction === 'up' || direction === 'down';
+          if (!vertical || now - heldDirectionAt < 400 || now - heldMoveAt < 110) {
+            return false;
+          }
+        } else if (evt.repeat) {
           return false;
-        }
-        heldDirection = direction;
-        heldDirectionAt = now;
-        if (direction === 'left' || direction === 'right') {
-          switchTab(direction === 'right' ? 1 : -1);
         } else {
-          queueDirectionMove(direction);
+          heldDirection = direction;
+          heldDirectionAt = now;
         }
+        heldMoveAt = now;
+        menuDirection(direction);
         return false;
       }
 
@@ -866,6 +1071,10 @@ export function userScriptStartUI() {
         evt.preventDefault();
         evt.stopPropagation();
         if (evt.repeat) return false;
+        if (menuActivate()) {
+          heldActivationControl = document.activeElement || uiContainer;
+          return false;
+        }
         const focusedElement = document.querySelector(':focus');
         if (focusedElement && focusedElement.id) {
           heldActivationControl = focusedElement;
@@ -875,7 +1084,7 @@ export function userScriptStartUI() {
             wrapper.dataset.ytafIgnoreClickUntil = String(Date.now() + 1000);
           }
           if (focusedElement.dataset.ytafControl === 'choice') {
-            choiceTools.cycle(focusedElement.id);
+            openPicker(focusedElement.id);
           } else {
             checkboxTools.toggleCheck(focusedElement.id);
           }
@@ -886,7 +1095,7 @@ export function userScriptStartUI() {
       if (evt.key === 'Escape' || evt.keyCode === 27 || evt.keyCode === 461 || evt.keyCode === 8) {
         evt.preventDefault();
         evt.stopPropagation();
-        closeContainer();
+        if (!menuBack()) closeContainer();
         return false;
       }
     }

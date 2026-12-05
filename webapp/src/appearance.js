@@ -38,6 +38,7 @@
  */
 import { configRead } from './config.js';
 import { subtitleCss } from './subtitles-core.mjs';
+import { OLED_GRADIENTS } from './oled-gradients.mjs';
 
 const ROOT = () => document.documentElement;
 
@@ -250,6 +251,11 @@ export function oledCss() {
       oled(['.hsdF6b']),
       'background-color: transparent !important; background-image: linear-gradient(to left, transparent, #000) !important;'
     ),
+    // YouTube's fades into grey (channel page backdrop under the uploads,
+    // .Vdm04::before/::after), the same fades into black.
+    ...OLED_GRADIENTS.map(([selectors, image]) =>
+      eachRule(oled(selectors), `background-image: ${image} !important;`)
+    ),
     eachRule(oled(['.ytLrGuideResponseGradient']), 'display: none !important;'),
     eachRule(oled(['.iha0pc']), 'color: #000 !important;'),
     eachRule(
@@ -332,8 +338,9 @@ export const YOUTUBE_GREYS = [
 ];
 const MIN_WIDTH_SHARE = 0.25;
 const MIN_AREA_SHARE = 0.1;
-const GREY_SCAN_DELAY_MS = 700;
-const GREY_SCAN_MIN_GAP_MS = 1500;
+const GREY_SCAN_DELAY_MS = 200;
+const GREY_SCAN_FOLLOW_UP_MS = 900;
+const GREY_SCAN_MIN_GAP_MS = 400;
 
 export function isGreySurface(
   width,
@@ -703,7 +710,16 @@ export function initAppearance() {
     clearGreySurfaces();
     queueGreyScan();
   });
-  document.addEventListener('keydown', () => queueGreyScan(), true);
+  // Soon after a key (a panel opening), and once more when YouTube's
+  // animation has settled.
+  document.addEventListener(
+    'keydown',
+    () => {
+      queueGreyScan();
+      setTimeout(() => queueGreyScan(0), GREY_SCAN_FOLLOW_UP_MS);
+    },
+    true
+  );
 
   onConfigChange(['logoStyle'], applyLogoStyle);
   onConfigChange(['enableOledCareMode'], applyOledMode);

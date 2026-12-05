@@ -19,7 +19,7 @@
  *     by a 2 px disk at 1080p, no blur, coverage r + 1 - distance; Black is
  *     pure #000000).
  *   - Outline colour: Nuvio's border colours (Black, White, Yellow, Green,
- *     Blue, Red).
+ *     Blue, Red), plus Grey and Dark grey.
  *   - Background: YouTube's / None / Black 50% / 75% / 100%.
  *
  * Cobalt applies only rules from the stylesheet file (adblockMain.css), so
@@ -109,6 +109,8 @@ export const OUTLINE_STYLES = ['default', 'soft', 'sharp'];
 export const OUTLINE_COLORS = {
   black: '#000000',
   white: '#ffffff',
+  grey: '#808080',
+  darkGrey: '#404040',
   yellow: '#ffde30',
   green: '#40e070',
   blue: '#4e9cff',

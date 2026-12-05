@@ -41,3 +41,10 @@ on, or open another video).
 `[ytaf subtitles] start: classes=… style=… delay=… translate=… atStart=… viewport=WxH`,
 `[ytaf subtitles] classes=…` after a change, `delay N ms on M lines` and
 `player response: translate=… atStart=…` from the preload hook.
+
+## Menu navigation (GREEN)
+
+Up/Down move through the options (held: they keep moving), OK switches a
+toggle or opens the list of a choice (Right too). In the list, Up/Down pick,
+OK confirms, Back or Left closes it unchanged. Left goes to the tabs; there
+Up/Down change the page and Right/OK go back into it. Back closes the menu.
