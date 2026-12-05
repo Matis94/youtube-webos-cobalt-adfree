@@ -12,7 +12,8 @@
  *     in the player response (default track and initial state).
  *
  * New here, from Nuvio (Matis94/nuvio-native-legacy, Nuvio_webOS_2.0.9.3):
- *   - Text colour: White, Light grey (Nuvio's #d9d9d9), Grey, Dark grey, Yellow.
+ *   - Text colour: White, Light grey (Nuvio's #d9d9d9), Grey, Dark grey, Yellow,
+ *     Orange, Red, Light red.
  *   - Outline: Outline = Stremio's soft ring (text.c sombraSuave: 8 shadows
  *     ±2.25 px at 1080p, blurred 2.25 px; Black is #222222), Outline (sharp) =
  *     Nuvio Smart TV's edge (text.c bordaNitida/contornoNitido: the glyph grown
@@ -100,7 +101,10 @@ export const TEXT_COLORS = {
   lightGrey: '#d9d9d9',
   grey: '#b3b3b3',
   darkGrey: '#8c8c8c',
-  yellow: '#ffde30'
+  yellow: '#ffde30',
+  orange: '#ffa500',
+  red: '#ff5050',
+  lightRed: '#ff6b6b'
 };
 
 export const OUTLINE_STYLES = ['default', 'soft', 'sharp'];

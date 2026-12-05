@@ -134,6 +134,9 @@ html.ytaf-subs-color-lightGrey .ytp-caption-segment { color: #d9d9d9 !important;
 html.ytaf-subs-color-grey .ytp-caption-segment { color: #b3b3b3 !important; }
 html.ytaf-subs-color-darkGrey .ytp-caption-segment { color: #8c8c8c !important; }
 html.ytaf-subs-color-yellow .ytp-caption-segment { color: #ffde30 !important; }
+html.ytaf-subs-color-orange .ytp-caption-segment { color: #ffa500 !important; }
+html.ytaf-subs-color-red .ytp-caption-segment { color: #ff5050 !important; }
+html.ytaf-subs-color-lightRed .ytp-caption-segment { color: #ff6b6b !important; }
 html.ytaf-subs-edge-soft-black .ytp-caption-segment { text-shadow: -2.25px -2.25px 2.25px rgb(34, 34, 34), 0px -2.25px 2.25px rgb(34, 34, 34), 2.25px -2.25px 2.25px rgb(34, 34, 34), -2.25px 0px 2.25px rgb(34, 34, 34), 2.25px 0px 2.25px rgb(34, 34, 34), -2.25px 2.25px 2.25px rgb(34, 34, 34), 0px 2.25px 2.25px rgb(34, 34, 34), 2.25px 2.25px 2.25px rgb(34, 34, 34) !important; }
 html.ytaf-vp-720.ytaf-subs-edge-soft-black .ytp-caption-segment { text-shadow: -1.5px -1.5px 1.5px rgb(34, 34, 34), 0px -1.5px 1.5px rgb(34, 34, 34), 1.5px -1.5px 1.5px rgb(34, 34, 34), -1.5px 0px 1.5px rgb(34, 34, 34), 1.5px 0px 1.5px rgb(34, 34, 34), -1.5px 1.5px 1.5px rgb(34, 34, 34), 0px 1.5px 1.5px rgb(34, 34, 34), 1.5px 1.5px 1.5px rgb(34, 34, 34) !important; }
 html.ytaf-subs-edge-soft-white .ytp-caption-segment { text-shadow: -2.25px -2.25px 2.25px rgb(255, 255, 255), 0px -2.25px 2.25px rgb(255, 255, 255), 2.25px -2.25px 2.25px rgb(255, 255, 255), -2.25px 0px 2.25px rgb(255, 255, 255), 2.25px 0px 2.25px rgb(255, 255, 255), -2.25px 2.25px 2.25px rgb(255, 255, 255), 0px 2.25px 2.25px rgb(255, 255, 255), 2.25px 2.25px 2.25px rgb(255, 255, 255) !important; }

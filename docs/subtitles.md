@@ -4,7 +4,7 @@ The settings are under GREEN → **Subtitles**.
 
 | Option | Values | How it works |
 | --- | --- | --- |
-| Text colour | YouTube's, White, Light grey (`#d9d9d9`), Grey (`#b3b3b3`), Dark grey (`#8c8c8c`), Yellow | `color` on `span.ytp-caption-segment` |
+| Text colour | YouTube's, White, Light grey (`#d9d9d9`), Grey (`#b3b3b3`), Dark grey (`#8c8c8c`), Yellow (`#ffde30`), Orange (`#ffa500`), Red (`#ff5050`), Light red (`#ff6b6b`) | `color` on `span.ytp-caption-segment` |
 | Outline | YouTube's, Outline, Outline (sharp) | `text-shadow` on each caption line (see below) |
 | Outline colour | Black, White, Yellow, Green, Blue, Red (Nuvio's border colours) | |
 | Background | YouTube's, None, Black 50/75/100% | line background; None also clears the caption window |
