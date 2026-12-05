@@ -54,9 +54,18 @@ test('logo CSS covers every variant and the hidden style', () => {
     css,
     /html\.ytaf-logo-premium ytlr-logo-entity ytlr-thumbnail-details \{ background-image: url\("https:\/\/www\.gstatic\.com\/youtube\/img\/branding\/livingroom\/premium\//
   );
+  // Hidden: the element, its class and every descendant, visibility and opacity.
+  for (const sel of [
+    'ytlr-logo-entity',
+    'ytlr-logo-entity *',
+    '.lJjg6',
+    '.lJjg6 *'
+  ]) {
+    assert.ok(css.includes(`html.ytaf-hide-logo ${sel}`), sel);
+  }
   assert.match(
     css,
-    /html\.ytaf-hide-logo ytlr-logo-entity \{ visibility: hidden !important; \}/
+    /\{ visibility: hidden !important; opacity: 0 !important; \}/
   );
 });
 
@@ -148,7 +157,33 @@ test('OLED-Care is suspended exactly while a video plays on a browse page', () =
   configWrite('enableOledCareMode', true);
   assert.ok(root.contains('oled-theme-active'), 'on, nothing playing');
 
+  // YouTube's parked player (top = -innerHeight) playing: not a preview.
+  globalThis.window.innerHeight = 1080;
+  globalThis.window.innerWidth = 1920;
+  video.getBoundingClientRect = () => ({
+    top: -1080,
+    bottom: 0,
+    left: 0,
+    right: 1920,
+    width: 1920,
+    height: 1080
+  });
   videos = [video];
+  document.dispatchEvent({ type: 'playing', target: { tagName: 'VIDEO' } });
+  assert.ok(!appearance.isPreviewPlaying());
+  assert.ok(
+    root.contains('oled-theme-active'),
+    'parked player does not suspend'
+  );
+
+  video.getBoundingClientRect = () => ({
+    top: 0,
+    bottom: 1080,
+    left: 0,
+    right: 1920,
+    width: 1920,
+    height: 1080
+  });
   document.dispatchEvent({ type: 'playing', target: { tagName: 'VIDEO' } });
   assert.ok(appearance.isPreviewPlaying());
   assert.ok(!root.contains('oled-theme-active'), 'suspended over a preview');
@@ -167,6 +202,21 @@ test('OLED-Care is suspended exactly while a video plays on a browse page', () =
   body.classList.remove('WEB_PAGE_TYPE_WATCH');
   video.paused = true;
   document.dispatchEvent({ type: 'pause', target: { tagName: 'VIDEO' } });
+});
+
+test('diagnostics line names what was checked', () => {
+  const line = appearance.appearanceDiagnostics();
+  for (const key of [
+    'logo=',
+    'html.hide=',
+    'n=',
+    'oled=',
+    'html.oled=',
+    'preview=',
+    'styles='
+  ]) {
+    assert.ok(line.includes(key), key);
+  }
 });
 
 test('RED is 403 only', () => {

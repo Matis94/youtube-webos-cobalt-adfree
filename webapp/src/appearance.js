@@ -58,6 +58,12 @@ function writeStyle(id, css) {
   (document.head || document.documentElement).appendChild(style);
 }
 
+// One rule per selector: in CSS, a selector a browser cannot read drops the
+// whole rule it is listed in, and Cobalt reads only a subset.
+export function eachRule(selectors, body) {
+  return selectors.map((sel) => `${sel} { ${body} }`).join('\n');
+}
+
 function onConfigChange(keys, callback) {
   document.addEventListener('ytaf-config-changed', (evt) => {
     const key = evt && evt.detail && evt.detail.key;
@@ -140,9 +146,21 @@ export function logoCss() {
       `${scope} ytlr-thumbnail-details { background-image: url("${v.url}") !important; }`
     );
   });
+  // Hidden: visibility as in foxi69, plus opacity on the element and every
+  // descendant. On Cobalt the menu's logo sits on its own compositing layer
+  // (.app-quality-root .bYrvBd { transform: translateZ(0) }), and opacity is
+  // applied to that layer as a whole.
+  const hidden = [];
+  ['ytlr-redux-connect-ytlr-logo-entity', 'ytlr-logo-entity', '.lJjg6'].forEach(
+    (sel) => {
+      hidden.push(
+        `html.${LOGO_HIDDEN_CLASS} ${sel}`,
+        `html.${LOGO_HIDDEN_CLASS} ${sel} *`
+      );
+    }
+  );
   rules.push(
-    `html.${LOGO_HIDDEN_CLASS} ytlr-redux-connect-ytlr-logo-entity,\n` +
-      `html.${LOGO_HIDDEN_CLASS} ytlr-logo-entity { visibility: hidden !important; }`
+    eachRule(hidden, 'visibility: hidden !important; opacity: 0 !important;')
   );
   return rules.join('\n');
 }
@@ -212,23 +230,36 @@ export const OLED_KEEP_TRANSPARENT_SELECTORS = [
 const oled = (sel) => `html.${OLED_CLASS} ${sel}`;
 
 export function oledCss() {
-  const black = OLED_BLACK_SELECTORS.map(oled).join(',\n');
-  const blackNoImage = OLED_BLACK_NO_IMAGE_SELECTORS.map(oled).join(',\n');
-  const keep = OLED_KEEP_TRANSPARENT_SELECTORS.map(oled).join(',\n');
+  const shelf = `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS}`;
   return [
-    `${black} { background-color: #000 !important; }`,
-    `${blackNoImage} { background-color: #000 !important; background-image: none !important; }`,
+    eachRule(
+      OLED_BLACK_SELECTORS.map(oled),
+      'background-color: #000 !important;'
+    ),
+    eachRule(
+      OLED_BLACK_NO_IMAGE_SELECTORS.map(oled),
+      'background-color: #000 !important; background-image: none !important;'
+    ),
     // The fade beside the left menu: the same gradient, ending in black.
-    `${oled('.hsdF6b')} { background-color: transparent !important;` +
-      ' background-image: linear-gradient(to left, transparent, #000) !important; }',
-    `${oled('.ytLrGuideResponseGradient')} { display: none !important; }`,
-    `${oled('.iha0pc')} { color: #000 !important; }`,
-    `${oled('ytlr-player-focus-ring')} { border: 0.375rem solid rgb(200, 200, 200) !important; }`,
-    `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS} .UGcxnc .dxLAmd,\n` +
-      `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS} .UGcxnc .Dc2Zic .JkDfAc ` +
-      '{ background-color: transparent !important; }',
+    eachRule(
+      [oled('.hsdF6b')],
+      'background-color: transparent !important; background-image: linear-gradient(to left, transparent, #000) !important;'
+    ),
+    eachRule([oled('.ytLrGuideResponseGradient')], 'display: none !important;'),
+    eachRule([oled('.iha0pc')], 'color: #000 !important;'),
+    eachRule(
+      [oled('ytlr-player-focus-ring')],
+      'border: 0.375rem solid rgb(200, 200, 200) !important;'
+    ),
+    eachRule(
+      [`${shelf} .UGcxnc .dxLAmd`, `${shelf} .UGcxnc .Dc2Zic .JkDfAc`],
+      'background-color: transparent !important;'
+    ),
     // Last: same !important, higher specificity.
-    `${keep} { background-color: transparent !important; }`
+    eachRule(
+      OLED_KEEP_TRANSPARENT_SELECTORS.map(oled),
+      'background-color: transparent !important;'
+    )
   ].join('\n');
 }
 
@@ -281,8 +312,27 @@ function playingVideo() {
   return null;
 }
 
+// On screen: YouTube parks its player at top = -innerHeight when it is not in
+// use, and on Cobalt that player can report playing while parked there.
+function onScreen(video) {
+  if (!video.getBoundingClientRect) return true;
+  const r = video.getBoundingClientRect();
+  const h = window.innerHeight || 1080;
+  const w = window.innerWidth || 1920;
+  return (
+    r.width > 0 &&
+    r.height > 0 &&
+    r.bottom > 0 &&
+    r.top < h &&
+    r.right > 0 &&
+    r.left < w
+  );
+}
+
 export function isPreviewPlaying() {
-  return !isPlayerPage() && !!playingVideo();
+  if (isPlayerPage()) return false;
+  const video = playingVideo();
+  return !!video && onScreen(video);
 }
 
 function syncOledClass() {
@@ -454,6 +504,47 @@ export function syncNotificationOled() {
     'oled-care',
     isOledCareEnabled()
   );
+}
+
+// --- Diagnostics ------------------------------------------------------------
+//
+// One line describing what the page shows, for the toast after a change in
+// the menu and for the console: whether the classes are on <html>, how many
+// logo elements there are and their computed visibility/opacity, and the
+// computed background of the app's root box.
+
+function computed(el, prop) {
+  try {
+    return window.getComputedStyle(el)[prop];
+  } catch (err) {
+    return '?';
+  }
+}
+
+export function appearanceDiagnostics() {
+  const root = ROOT();
+  const logos = document.querySelectorAll('ytlr-logo-entity');
+  const first = logos[0];
+  const container = document.getElementById('container');
+  const parts = [
+    `logo=${configRead('logoStyle')}`,
+    `html.hide=${root.classList.contains(LOGO_HIDDEN_CLASS) ? 1 : 0}`,
+    `n=${logos.length}`
+  ];
+  if (first) {
+    parts.push(
+      `vis=${computed(first, 'visibility')}`,
+      `op=${computed(first, 'opacity')}`
+    );
+  }
+  parts.push(
+    `oled=${isOledCareEnabled() ? 1 : 0}`,
+    `html.oled=${root.classList.contains(OLED_CLASS) ? 1 : 0}`,
+    `preview=${isPreviewPlaying() ? 1 : 0}`,
+    `styles=${['ytaf-logo-style', 'ytaf-oled-style'].filter((id) => document.getElementById(id)).length}`
+  );
+  if (container) parts.push(`bg=${computed(container, 'backgroundColor')}`);
+  return parts.join(' ');
 }
 
 // --- Start ------------------------------------------------------------------

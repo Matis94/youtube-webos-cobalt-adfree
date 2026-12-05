@@ -16,6 +16,7 @@ import {
 } from './subtitle-shortcut.js';
 import {
   LOGO_STYLES,
+  appearanceDiagnostics,
   SHELF_OPACITY_STEPS,
   UI_BRIGHTNESS_STEPS,
   endOledBlackout,
@@ -420,6 +421,18 @@ export function userScriptStartUI() {
   uiContainer.appendChild(sponsorBlock);
 
   // Appearance (appearance.js, ported from foxi69/youtube-webos)
+  // After a change, a toast says what the page shows (for bug reports).
+  const showAppearanceDiagnostics = () => {
+    setTimeout(() => {
+      const line = appearanceDiagnostics();
+      console.info('[ytaf appearance]', line);
+      showNotification(line, 8000, 'yellow');
+    }, 700);
+  };
+  const appearanceConfig = (configName) => (newState) => {
+    configWrite(configName, newState);
+    showAppearanceDiagnostics();
+  };
   const appearance = document.createElement('div');
   appearance.classList.add('blockquote');
   const appearanceTitle = document.createElement('div');
@@ -435,7 +448,7 @@ export function userScriptStartUI() {
         value,
         label: text('logoStyle_' + value)
       })),
-      callbackConfig('logoStyle')
+      appearanceConfig('logoStyle')
     )
   );
   appearance.appendChild(
@@ -446,6 +459,7 @@ export function userScriptStartUI() {
       (newState) => {
         configWrite('enableOledCareMode', newState);
         if (isContainerOpen()) applyVisibleContainerStyles();
+        showAppearanceDiagnostics();
       }
     )
   );
