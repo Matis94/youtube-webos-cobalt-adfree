@@ -8,9 +8,24 @@ import {
   stripShortsFromBrowseResponse
 } from './shorts-response-filter.mjs';
 import { installNetLog } from './net-log.js';
+import { applySubtitleResponse } from './subtitles-core.mjs';
+import { text as languageText } from './languages/index.js';
+
+let autoTranslated = null;
+function autoTranslatedLabel() {
+  if (autoTranslated === null) {
+    try {
+      autoTranslated = languageText('ui', 'autoTranslated');
+    } catch (err) {
+      autoTranslated = 'auto-translated';
+    }
+  }
+  return autoTranslated;
+}
 
 // First: the local-network log page gets the console from the start.
 installNetLog();
+
 
 installPlaybackSpeedCapabilities(window);
 
@@ -246,6 +261,12 @@ if (!window.__ytafPreloadExecuted) {
         if (Boolean(configRead('enableSponsoredQrCodeBlock'))) {
           stripSponsoredQrCodePopups(value);
         }
+        applySubtitleResponse(
+          value,
+          configRead,
+          window.location && window.location.hash,
+          autoTranslatedLabel()
+        );
 
         return value;
       } finally {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { applySubtitleResponse } from '../src/subtitles-core.mjs';
 import test from 'node:test';
 import * as filters from '../src/shorts-response-filter.mjs';
 import * as adFilters from '../src/ad-response-filter.mjs';
@@ -14,6 +15,8 @@ const shortTile = { tileRenderer: { onSelectCommand: { reelWatchEndpoint: {
 
 function parser(enabled = false, downstream = false) {
   const context = vm.createContext({
+    applySubtitleResponse,
+    autoTranslatedLabel: () => 'auto-translated',
     ...filters,
     ...adFilters,
     stripSponsoredQrCodePopups,

@@ -22,6 +22,16 @@ const defaultConfig = {
   enableOledCareMode: false,
   videoShelfOpacity: 100,
   uiBrightness: 100,
+  // Subtitles (subtitles.js, subtitles-core.mjs; foxi69 + Nuvio's outline)
+  subtitlePosition: 'default',
+  subtitleDelay: 'off',
+  subtitleTranslateLang: 'off',
+  subtitlesAtStart: 'youtube',
+  subtitleTextColor: 'default',
+  subtitleOutline: 'default',
+  subtitleOutlineColor: 'black',
+  subtitleBackground: 'default',
+  captionStyleBackup: '',
   // Console to http://<tv-ip>:8100/logyt (net-log.js, ytaf_log_server.cc)
   enableNetworkLog: true
 };

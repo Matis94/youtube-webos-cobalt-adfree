@@ -36,9 +36,7 @@
   text-align: left;
   margin-bottom: 12px;
   padding-bottom: 12px;
-  background: #05080c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 0 #05080c;
 }
 
 .ytaf-ui-container div.small {
@@ -59,7 +57,51 @@
   margin: 8px 0 0;
   padding: 8px 0 0 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.09);
-  border-left: 2px solid rgba(68, 204, 102, 0.58);
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Version B: title row, tabs on the left, one page at a time */
+.ytaf-ui-container .ytaf-title-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ytaf-ui-container .ytaf-counter {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.7rem;
+}
+
+.ytaf-ui-container div.small.ytaf-hint {
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.ytaf-ui-container .ytaf-tab {
+  margin: 2px 0;
+  padding: 12px 14px;
+  border-left: 4px solid transparent;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
+.ytaf-ui-container .ytaf-tab.ytaf-tab-active {
+  background: #3a3a3a;
+  border-left-color: #ffffff;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ytaf-ui-container.ytaf-menu-oled .ytaf-tab.ytaf-tab-active {
+  background: #1c1c1c;
+}
+
+.ytaf-ui-container div.small.ytaf-note {
+  margin: 14px 6px 6px;
+  line-height: 1.35;
 }
 
 @keyframes ytaf-menu-in {

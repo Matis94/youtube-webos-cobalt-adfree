@@ -37,6 +37,7 @@
  *     which shows previews today, is back for exactly that long.
  */
 import { configRead } from './config.js';
+import { subtitleCss } from './subtitles-core.mjs';
 
 const ROOT = () => document.documentElement;
 
@@ -524,11 +525,21 @@ export function ownUiCss() {
 
 /** Colours of the settings menu: true black under OLED-Care Mode. */
 export function menuColors() {
+  // Version B: black under OLED-Care, YouTube's dark greys otherwise; no
+  // coloured frame (a white focus ring marks the row instead).
   return isOledCareEnabled()
-    ? { background: '#000000', border: '6px solid #2a8f4c', shadow: 'none' }
+    ? {
+        oled: true,
+        background: '#000000',
+        tabs: '#0a0a0a',
+        border: '1px solid #262626',
+        shadow: 'none'
+      }
     : {
-        background: '#05080c',
-        border: '6px solid #37ff77',
+        oled: false,
+        background: '#181818',
+        tabs: '#212121',
+        border: '1px solid #303030',
         shadow: '0 0 0 9999px rgba(0,0,0,0.55)'
       };
 }
@@ -659,7 +670,8 @@ export function staticCss() {
       logoCss(),
       oledCss(),
       shelfOpacityCss(),
-      ownUiCss()
+      ownUiCss(),
+      subtitleCss()
     ].join('\n') + '\n'
   );
 }

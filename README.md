@@ -30,6 +30,8 @@ The **v2.0.2 stable release** improves playback at increased speeds by removing 
 - LG Magic Remote scroll wheel integration
 - Improved webOS launch/DIAL handling and bundled AAC decoder for livestreams
 - Live log on the local network at `http://<tv-ip>:8100/logyt` (see [docs/network-log.md](docs/network-log.md))
+- Subtitles: text colour, Outline / Outline (sharp) from Nuvio, outline colour, background, position, delay, auto-translation and the start-up choice (see [docs/subtitles.md](docs/subtitles.md))
+- Settings menu (GREEN) with tabs: General, Appearance, Subtitles, SponsorBlock, Diagnostics
 - Installable `.ipk` package
 
 The configuration screen can be opened with the **GREEN** button on the LG remote.

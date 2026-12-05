@@ -23,6 +23,17 @@ import {
   syncNotificationOled
 } from './appearance.js';
 import { onNetLogUrl } from './net-log.js';
+import {
+  BACKGROUNDS,
+  OUTLINE_COLORS,
+  OUTLINE_STYLES,
+  SUBTITLE_DELAYS,
+  SUBTITLE_POSITIONS,
+  SUBTITLES_AT_START,
+  TEXT_COLORS,
+  TRANSLATE_LANGUAGES,
+  subtitleDelayLabel
+} from './subtitles-core.mjs';
 
 let lastTabIndex = 0;
 
@@ -158,10 +169,16 @@ export function userScriptStartUI() {
     });
   }
 
+  // The open tab's controls (the other pages are hidden).
+  function getFocusableItems() {
+    const scope = (pages && pages[TABS[activeTab]]) || uiContainer;
+    return Array.from(scope.querySelectorAll('[tabindex]')).filter(
+      (item) => item.tabIndex > 0
+    );
+  }
+
   function moveFocus(dir) {
-    const focusableItems = Array.from(
-      uiContainer.querySelectorAll('[tabindex]')
-    ).filter((item) => item.tabIndex > 0);
+    const focusableItems = getFocusableItems();
 
     if (focusableItems.length === 0) {
       return;
@@ -205,9 +222,7 @@ export function userScriptStartUI() {
         uiContainer.contains(focusAfterEvent) &&
         focusAfterEvent.tabIndex > 0
       ) {
-        const focusableItems = Array.from(
-          uiContainer.querySelectorAll('[tabindex]')
-        ).filter((item) => item.tabIndex > 0);
+        const focusableItems = getFocusableItems();
         currentFocusIndex = focusableItems.indexOf(focusAfterEvent);
         lastTabIndex = focusAfterEvent.tabIndex;
         queueMenuItemScroll(focusAfterEvent);
@@ -235,6 +250,8 @@ export function userScriptStartUI() {
         focusedElement.tabIndex > 0
       ) {
         lastTabIndex = focusedElement.tabIndex;
+        tabFocus[activeTab] = focusedElement.tabIndex;
+        updateCounter(focusedElement);
         queueMenuItemScroll(focusedElement);
       }
     },
@@ -255,14 +272,65 @@ export function userScriptStartUI() {
     };
   };
 
+  // --- Layout (version B): tabs on the left, one page of options at a time.
+  // Left/Right switch tabs, Up/Down move through the page, OK changes.
+  const TABS = ['general', 'appearance', 'subtitles', 'sponsorblock', 'diagnostics'];
+  const TAB_LABELS = {
+    general: 'tabGeneral',
+    appearance: 'tabAppearance',
+    subtitles: 'tabSubtitles',
+    sponsorblock: 'tabSponsorBlock',
+    diagnostics: 'tabDiagnostics'
+  };
+  const pages = {};
+  const tabElements = [];
+  const tabFocus = {};
+  let activeTab = 0;
+
   const divTitle = document.createElement('div');
   divTitle.classList.add('center');
+  const titleRow = document.createElement('div');
+  titleRow.classList.add('ytaf-title-row');
   const title = document.createElement('h1');
   title.textContent = text('title');
-  divTitle.appendChild(title);
+  const counter = document.createElement('div');
+  counter.classList.add('ytaf-counter');
+  titleRow.appendChild(title);
+  titleRow.appendChild(counter);
+  divTitle.appendChild(titleRow);
+  const hint = document.createElement('div');
+  hint.classList.add('small');
+  hint.classList.add('ytaf-hint');
+  hint.textContent = text('menuHint');
+  divTitle.appendChild(hint);
   uiContainer.appendChild(divTitle);
 
-  uiContainer.appendChild(
+  const tabsColumn = document.createElement('div');
+  tabsColumn.classList.add('ytaf-tabs');
+  TABS.forEach((name, index) => {
+    const page = document.createElement('div');
+    page.classList.add('ytaf-page');
+    page.style.display = index === 0 ? 'block' : 'none';
+    pages[name] = page;
+
+    const tab = document.createElement('div');
+    tab.classList.add('ytaf-tab');
+    if (index === 0) tab.classList.add('ytaf-tab-active');
+    tab.textContent = text(TAB_LABELS[name]);
+    tabElements.push(tab);
+    tabsColumn.appendChild(tab);
+  });
+
+  const addHint = (page, key) => {
+    const note = document.createElement('div');
+    note.classList.add('small');
+    note.classList.add('ytaf-note');
+    note.textContent = text(key);
+    page.appendChild(note);
+  };
+
+  // General
+  pages.general.appendChild(
     checkboxTools.add(
       '__adblock',
       text('adblock'),
@@ -270,7 +338,7 @@ export function userScriptStartUI() {
       callbackConfig('enableAdBlock')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     choiceTools.add(
       '__startup_page',
       text('startupPage'),
@@ -284,7 +352,7 @@ export function userScriptStartUI() {
       callbackConfig('startupPage')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     choiceTools.add(
       '__quality_preference',
       text('qualityPreference'),
@@ -299,7 +367,7 @@ export function userScriptStartUI() {
       callbackConfig('qualityPreference')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__auto_login',
       text('autoLogin'),
@@ -307,7 +375,7 @@ export function userScriptStartUI() {
       callbackConfig('enableAutoLogin')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__return_youtube_dislike',
       text('ryd'),
@@ -315,7 +383,7 @@ export function userScriptStartUI() {
       callbackConfig('enableReturnYouTubeDislike')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__shorts',
       text('shorts'),
@@ -323,99 +391,6 @@ export function userScriptStartUI() {
       callbackConfig('enableShorts')
     )
   );
-  uiContainer.appendChild(
-    checkboxTools.add(
-      '__sponsorblock',
-      text('sponsorblock'),
-      configRead('enableSponsorBlock'),
-      callbackConfig('enableSponsorBlock')
-    )
-  );
-
-  const sponsorBlock = document.createElement('div');
-  sponsorBlock.classList.add('blockquote');
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_sponsor',
-      text('sponsor'),
-      configRead('enableSponsorBlockSponsor'),
-      callbackConfig('enableSponsorBlockSponsor'),
-      { color: sponsorBlockCategoryColors.sponsor }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_intro',
-      text('intro'),
-      configRead('enableSponsorBlockIntro'),
-      callbackConfig('enableSponsorBlockIntro'),
-      { color: sponsorBlockCategoryColors.intro }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_outro',
-      text('outro'),
-      configRead('enableSponsorBlockOutro'),
-      callbackConfig('enableSponsorBlockOutro'),
-      { color: sponsorBlockCategoryColors.outro }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_interaction',
-      text('interaction'),
-      configRead('enableSponsorBlockInteraction'),
-      callbackConfig('enableSponsorBlockInteraction'),
-      { color: sponsorBlockCategoryColors.interaction }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_selfpromo',
-      text('selfpromo'),
-      configRead('enableSponsorBlockSelfPromo'),
-      callbackConfig('enableSponsorBlockSelfPromo'),
-      { color: sponsorBlockCategoryColors.selfpromo }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_music_offtopic',
-      text('musicOfftopic'),
-      configRead('enableSponsorBlockMusicOfftopic'),
-      callbackConfig('enableSponsorBlockMusicOfftopic'),
-      { color: sponsorBlockCategoryColors.music_offtopic }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_preview',
-      text('preview'),
-      configRead('enableSponsorBlockPreview'),
-      callbackConfig('enableSponsorBlockPreview'),
-      { color: sponsorBlockCategoryColors.preview }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_filler',
-      text('filler'),
-      configRead('enableSponsorBlockFiller'),
-      callbackConfig('enableSponsorBlockFiller'),
-      { color: sponsorBlockCategoryColors.filler }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_hook',
-      text('hook'),
-      configRead('enableSponsorBlockHook'),
-      callbackConfig('enableSponsorBlockHook'),
-      { color: sponsorBlockCategoryColors.hook }
-    )
-  );
-  uiContainer.appendChild(sponsorBlock);
 
   // Appearance (appearance.js, ported from foxi69/youtube-webos)
   // After a change, a toast says what the page shows (for bug reports).
@@ -430,13 +405,7 @@ export function userScriptStartUI() {
     configWrite(configName, newState);
     showAppearanceDiagnostics();
   };
-  const appearance = document.createElement('div');
-  appearance.classList.add('blockquote');
-  const appearanceTitle = document.createElement('div');
-  appearanceTitle.classList.add('small');
-  appearanceTitle.textContent = text('appearance');
-  appearance.appendChild(appearanceTitle);
-  appearance.appendChild(
+  pages.appearance.appendChild(
     choiceTools.add(
       '__logo_style',
       text('logoStyle'),
@@ -448,7 +417,7 @@ export function userScriptStartUI() {
       appearanceConfig('logoStyle')
     )
   );
-  appearance.appendChild(
+  pages.appearance.appendChild(
     checkboxTools.add(
       '__oled_care',
       text('oledCare'),
@@ -460,7 +429,7 @@ export function userScriptStartUI() {
       }
     )
   );
-  appearance.appendChild(
+  pages.appearance.appendChild(
     choiceTools.add(
       '__video_shelf_opacity',
       text('videoShelfOpacity'),
@@ -469,7 +438,7 @@ export function userScriptStartUI() {
       callbackConfig('videoShelfOpacity')
     )
   );
-  appearance.appendChild(
+  pages.appearance.appendChild(
     choiceTools.add(
       '__ui_brightness',
       text('uiBrightness'),
@@ -478,12 +447,73 @@ export function userScriptStartUI() {
       callbackConfig('uiBrightness')
     )
   );
-  uiContainer.appendChild(appearance);
 
-  // Local-network log page (net-log.js)
-  const diagnostics = document.createElement('div');
-  diagnostics.classList.add('blockquote');
-  diagnostics.appendChild(
+  // Subtitles (subtitles.js / subtitles-core.mjs: foxi69 + Nuvio's outline)
+  const subtitleChoice = (id, key, configKey, values, label) =>
+    pages.subtitles.appendChild(
+      choiceTools.add(
+        id,
+        text(key),
+        configRead(configKey),
+        values.map((value) => ({ value, label: label(value) })),
+        callbackConfig(configKey)
+      )
+    );
+  subtitleChoice('__subtitle_text_color', 'subtitleTextColor', 'subtitleTextColor',
+    Object.keys(TEXT_COLORS), (v) => text('color_' + v));
+  subtitleChoice('__subtitle_outline', 'subtitleOutline', 'subtitleOutline',
+    OUTLINE_STYLES, (v) => text('outline_' + v));
+  subtitleChoice('__subtitle_outline_color', 'subtitleOutlineColor', 'subtitleOutlineColor',
+    Object.keys(OUTLINE_COLORS), (v) => text('outlineColor_' + v));
+  subtitleChoice('__subtitle_background', 'subtitleBackground', 'subtitleBackground',
+    Object.keys(BACKGROUNDS), (v) => text('background_' + v));
+  subtitleChoice('__subtitle_position', 'subtitlePosition', 'subtitlePosition',
+    SUBTITLE_POSITIONS, (v) => text('subtitlePosition_' + v));
+  subtitleChoice('__subtitle_delay', 'subtitleDelay', 'subtitleDelay',
+    SUBTITLE_DELAYS, (v) =>
+      subtitleDelayLabel(v, text('delayEarlier'), text('delayLater'), text('delayOff')));
+  subtitleChoice('__subtitle_translate', 'subtitleTranslate', 'subtitleTranslateLang',
+    Object.keys(TRANSLATE_LANGUAGES), (v) => (v === 'off' ? text('translateOff') : TRANSLATE_LANGUAGES[v]));
+  subtitleChoice('__subtitles_at_start', 'subtitlesAtStart', 'subtitlesAtStart',
+    SUBTITLES_AT_START, (v) => text('subtitlesAtStart_' + v));
+  addHint(pages.subtitles, 'subtitlesHint');
+
+  // SponsorBlock
+  pages.sponsorblock.appendChild(
+    checkboxTools.add(
+      '__sponsorblock',
+      text('sponsorblock'),
+      configRead('enableSponsorBlock'),
+      callbackConfig('enableSponsorBlock')
+    )
+  );
+  const sponsorBlock = document.createElement('div');
+  sponsorBlock.classList.add('blockquote');
+  [
+    ['__sponsorblock_sponsor', 'sponsor', 'enableSponsorBlockSponsor', 'sponsor'],
+    ['__sponsorblock_intro', 'intro', 'enableSponsorBlockIntro', 'intro'],
+    ['__sponsorblock_outro', 'outro', 'enableSponsorBlockOutro', 'outro'],
+    ['__sponsorblock_interaction', 'interaction', 'enableSponsorBlockInteraction', 'interaction'],
+    ['__sponsorblock_selfpromo', 'selfpromo', 'enableSponsorBlockSelfPromo', 'selfpromo'],
+    ['__sponsorblock_music_offtopic', 'musicOfftopic', 'enableSponsorBlockMusicOfftopic', 'music_offtopic'],
+    ['__sponsorblock_preview', 'preview', 'enableSponsorBlockPreview', 'preview'],
+    ['__sponsorblock_filler', 'filler', 'enableSponsorBlockFiller', 'filler'],
+    ['__sponsorblock_hook', 'hook', 'enableSponsorBlockHook', 'hook']
+  ].forEach(([id, key, configKey, color]) => {
+    sponsorBlock.appendChild(
+      checkboxTools.add(
+        id,
+        text(key),
+        configRead(configKey),
+        callbackConfig(configKey),
+        { color: sponsorBlockCategoryColors[color] }
+      )
+    );
+  });
+  pages.sponsorblock.appendChild(sponsorBlock);
+
+  // Diagnostics: local-network log page (net-log.js)
+  pages.diagnostics.appendChild(
     checkboxTools.add(
       '__network_log',
       text('networkLog'),
@@ -496,20 +526,18 @@ export function userScriptStartUI() {
   );
   const networkLogUrl = document.createElement('div');
   networkLogUrl.classList.add('small');
+  networkLogUrl.classList.add('ytaf-note');
   networkLogUrl.textContent = text('networkLogWaiting');
   onNetLogUrl((url) => {
     networkLogUrl.textContent = url;
   });
-  diagnostics.appendChild(networkLogUrl);
-  uiContainer.appendChild(diagnostics);
+  pages.diagnostics.appendChild(networkLogUrl);
 
   menuContent = document.createElement('div');
   menuContent.classList.add('ytaf-ui-content');
   menuContent.style.position = 'relative';
   menuContent.style.top = '0';
-  while (uiContainer.children.length > 1) {
-    menuContent.appendChild(uiContainer.children[1]);
-  }
+  TABS.forEach((name) => menuContent.appendChild(pages[name]));
   menuViewport = document.createElement('div');
   menuViewport.classList.add('ytaf-ui-viewport');
   menuViewport.style.position = 'relative';
@@ -518,7 +546,41 @@ export function userScriptStartUI() {
   menuViewport.style.paddingLeft = '4px';
   menuViewport.style.paddingRight = '4px';
   menuViewport.appendChild(menuContent);
-  uiContainer.appendChild(menuViewport);
+
+  const menuBody = document.createElement('div');
+  menuBody.classList.add('ytaf-ui-body');
+  menuBody.appendChild(tabsColumn);
+  menuBody.appendChild(menuViewport);
+  uiContainer.appendChild(menuBody);
+
+  function updateCounter(item) {
+    const items = getFocusableItems();
+    const index = items.indexOf(item);
+    counter.textContent =
+      text(TAB_LABELS[TABS[activeTab]]) +
+      (index >= 0 ? ` · ${index + 1}/${items.length}` : '');
+  }
+
+  function showTab(index) {
+    activeTab = (index + TABS.length) % TABS.length;
+    TABS.forEach((name, i) => {
+      pages[name].style.display = i === activeTab ? 'block' : 'none';
+      if (i === activeTab) tabElements[i].classList.add('ytaf-tab-active');
+      else tabElements[i].classList.remove('ytaf-tab-active');
+    });
+    menuOffset = 0;
+    menuContent.style.top = '0';
+    currentFocusIndex = -1;
+  }
+
+  function switchTab(step) {
+    const focused = document.activeElement;
+    if (focused && pages[TABS[activeTab]].contains(focused)) {
+      tabFocus[activeTab] = focused.tabIndex;
+    }
+    showTab(activeTab + step);
+    window.requestAnimationFrame(() => focusMenuItem(tabFocus[activeTab] || 0));
+  }
 
   (document.body || document.documentElement).appendChild(uiContainer);
 
@@ -555,6 +617,8 @@ export function userScriptStartUI() {
 
   function applyVisibleContainerStyles() {
     const colors = menuColors();
+    if (colors.oled) uiContainer.classList.add('ytaf-menu-oled');
+    else uiContainer.classList.remove('ytaf-menu-oled');
     Object.assign(uiContainer.style, {
       position: 'fixed',
       display: 'block',
@@ -564,10 +628,10 @@ export function userScriptStartUI() {
       top: '64px',
       right: 'auto',
       bottom: 'auto',
-      width: '720px',
-      maxWidth: '80vw',
-      height: '80vh',
-      maxHeight: '80vh',
+      width: '1080px',
+      maxWidth: '90vw',
+      height: '82vh',
+      maxHeight: '82vh',
       boxSizing: 'border-box',
       overflow: 'hidden',
       zIndex: '2147483647',
@@ -575,8 +639,8 @@ export function userScriptStartUI() {
       background: colors.background,
       color: '#ffffff',
       border: colors.border,
-      borderRadius: '12px',
-      padding: '24px',
+      borderRadius: '14px',
+      padding: '24px 28px',
       fontSize: '22px',
       lineHeight: '1.25',
       transform: 'none',
@@ -584,19 +648,34 @@ export function userScriptStartUI() {
       boxShadow: colors.shadow
     });
     divTitle.style.background = colors.background;
-    divTitle.style.boxShadow = `0 12px 0 ${colors.background}`;
+    divTitle.style.boxShadow = 'none';
 
-    const viewportHeight = Math.max(
+    const bodyHeight = Math.max(
       0,
-      uiContainer.clientHeight - 48 - divTitle.offsetHeight - 12
+      uiContainer.clientHeight - 48 - divTitle.offsetHeight - 16
     );
-    menuViewport.style.height = `${viewportHeight}px`;
+    Object.assign(menuBody.style, {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      height: `${bodyHeight}px`
+    });
+    Object.assign(tabsColumn.style, {
+      flex: '0 0 240px',
+      width: '240px',
+      height: `${bodyHeight}px`,
+      boxSizing: 'border-box',
+      background: colors.tabs,
+      borderRadius: '10px',
+      marginRight: '20px',
+      padding: '8px'
+    });
+    menuViewport.style.flex = '1 1 auto';
+    menuViewport.style.height = `${bodyHeight}px`;
   }
 
   function focusMenuItem(preferredTabIndex = lastTabIndex) {
-    const focusableItems = Array.from(
-      uiContainer.querySelectorAll('[tabindex]')
-    ).filter((item) => item.tabIndex > 0);
+    const focusableItems = getFocusableItems();
 
     let target = null;
     if (preferredTabIndex > 0) {
@@ -633,8 +712,10 @@ export function userScriptStartUI() {
     menuContent.style.top = '0';
     uiContainer.scrollTop = 0;
 
+    showTab(activeTab);
+
     setTimeout(() => {
-      focusMenuItem(1);
+      focusMenuItem(tabFocus[activeTab] || 0);
     }, 0);
   }
 
@@ -773,7 +854,11 @@ export function userScriptStartUI() {
         }
         heldDirection = direction;
         heldDirectionAt = now;
-        queueDirectionMove(direction);
+        if (direction === 'left' || direction === 'right') {
+          switchTab(direction === 'right' ? 1 : -1);
+        } else {
+          queueDirectionMove(direction);
+        }
         return false;
       }
 

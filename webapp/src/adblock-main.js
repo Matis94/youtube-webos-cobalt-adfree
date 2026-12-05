@@ -17,6 +17,7 @@ import { userScriptStartReturnYouTubeDislike } from './returnyoutubedislike.js';
 import { resetAutoLogin } from './auto-login.js';
 import { installQualityPreference } from './quality-preference.mjs';
 import { initAppearance } from './appearance.js';
+import { initSubtitles } from './subtitles.js';
 // The logo/OLED-Care rules as a stylesheet file (Cobalt applies these).
 import './appearance.generated.css';
 import { installNetLog } from './net-log.js';
@@ -118,6 +119,12 @@ export async function startUserScript() {
     initAppearance();
   } catch (err) {
     console.warn('[ytaf] Failed to start appearance options:', err);
+  }
+
+  try {
+    initSubtitles();
+  } catch (err) {
+    console.warn('[ytaf] Failed to start subtitle options:', err);
   }
 
   try {
