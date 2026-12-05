@@ -90,14 +90,14 @@
 }
 
 .ytaf-ui-container .ytaf-tab.ytaf-tab-active {
-  background: #3a3a3a;
+  background: rgba(255, 255, 255, 0.1);
   border-left-color: #ffffff;
   color: #ffffff;
   font-weight: 700;
 }
 
 .ytaf-ui-container.ytaf-menu-oled .ytaf-tab.ytaf-tab-active {
-  background: #1c1c1c;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .ytaf-ui-container div.small.ytaf-note {
@@ -158,21 +158,18 @@
 }
 
 /* Tabs column focused (Left from the page) */
-.ytaf-ui-container .ytaf-tab.ytaf-tab-focus {
-  background: #ffffff;
-  border-left-color: #ffffff;
-  color: #0f0f0f;
-}
-
+.ytaf-ui-container .ytaf-tab.ytaf-tab-focus,
 .ytaf-ui-container.ytaf-menu-oled .ytaf-tab.ytaf-tab-focus {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.24);
+  border-left-color: #ffffff;
+  color: #ffffff;
 }
 
 /* The list a choice opens */
 .ytaf-ui-container .ytaf-picker {
   box-sizing: border-box;
   padding: 10px 10px 12px;
-  border: 1px solid #3a3a3a;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
 }
@@ -216,6 +213,6 @@
 }
 
 .ytaf-ui-container .ytaf-picker-row.ytaf-picker-hl {
-  background: #ffffff;
-  color: #0f0f0f;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }

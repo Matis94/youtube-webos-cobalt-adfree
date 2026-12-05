@@ -352,7 +352,76 @@ export function isGreySurface(
   if (!(width > 0 && height > 0)) return false;
   if (width < viewWidth * MIN_WIDTH_SHARE) return false;
   if (width * height < viewWidth * viewHeight * MIN_AREA_SHARE) return false;
-  return YOUTUBE_GREYS.indexOf(background) !== -1;
+  if (YOUTUBE_GREYS.indexOf(background) !== -1) return true;
+  return isDarkNeutralGrey(background);
+}
+
+/**
+ * Any dark neutral grey YouTube may use (r = g = b within 3, 10..48), opaque
+ * or nearly (alpha >= 0.9): scrims over the video (alpha 0.8 and under) stay.
+ */
+export function isDarkNeutralGrey(background) {
+  const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(String(background));
+  if (!m) return false;
+  const r = Number(m[1]);
+  const g = Number(m[2]);
+  const b = Number(m[3]);
+  const a = m[4] === undefined ? 1 : Number(m[4]);
+  if (a < 0.9) return false;
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 3) return false;
+  return r >= 10 && r <= 48;
+}
+
+// --- Large backgrounds report (log) -------------------------------------------
+//
+// For panels OLED-Care still leaves grey: each large element with a visible
+// background colour or a background image (its ::before/::after too, where
+// the engine reports them), once per kind, on page changes.
+const loggedBackgrounds = {};
+let lastBackgroundLogAt = 0;
+let loggedBackgroundCount = 0;
+
+function pseudoImage(el, which) {
+  try {
+    const style = window.getComputedStyle(el, which);
+    const image = style && style.backgroundImage;
+    return image && image !== 'none' ? image : '';
+  } catch (err) {
+    return '';
+  }
+}
+
+export function logLargeBackgrounds(reason) {
+  const app = document.querySelector('ytlr-app') || document.body;
+  if (!app || !app.getElementsByTagName || loggedBackgroundCount > 80) return 0;
+  const vw = window.innerWidth || 1920;
+  const vh = window.innerHeight || 1080;
+  const all = app.getElementsByTagName('*');
+  let found = 0;
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (!(w >= vw * 0.4 && h >= vh * 0.15)) continue;
+    const bg = computed(el, 'backgroundColor') || '';
+    const image = computed(el, 'backgroundImage') || 'none';
+    const before = pseudoImage(el, '::before');
+    const after = pseudoImage(el, '::after');
+    const plainBg = bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent' || bg === 'rgb(0, 0, 0)';
+    if (plainBg && image === 'none' && !before && !after) continue;
+    const kind = `${String(el.tagName).toLowerCase()}.${ownClasses(el)}`;
+    const line = `${kind} ${w}x${h} bg=${bg}` +
+      (image !== 'none' ? ` img=${image.slice(0, 90)}` : '') +
+      (before ? ` ::before=${before.slice(0, 90)}` : '') +
+      (after ? ` ::after=${after.slice(0, 90)}` : '');
+    if (loggedBackgrounds[line]) continue;
+    loggedBackgrounds[line] = true;
+    loggedBackgroundCount += 1;
+    found += 1;
+    console.info(`[ytaf appearance] big bg (${reason}): ${line}`);
+    if (found >= 12) break;
+  }
+  return found;
 }
 
 const loggedGreyKinds = {};
@@ -532,22 +601,24 @@ export function ownUiCss() {
 
 /** Colours of the settings menu: true black under OLED-Care Mode. */
 export function menuColors() {
-  // Version B: black under OLED-Care, YouTube's dark greys otherwise; no
-  // coloured frame (a white focus ring marks the row instead).
+  // Version B, see-through: black under OLED-Care, YouTube's dark grey
+  // otherwise; a grey highlight marks the row.
   return isOledCareEnabled()
     ? {
         oled: true,
-        background: '#000000',
-        tabs: '#0a0a0a',
-        border: '1px solid #262626',
+        background: 'rgba(0, 0, 0, 0.84)',
+        picker: 'rgba(0, 0, 0, 0.94)',
+        tabs: 'rgba(255, 255, 255, 0.04)',
+        border: '1px solid rgba(255, 255, 255, 0.12)',
         shadow: 'none'
       }
     : {
         oled: false,
-        background: '#181818',
-        tabs: '#212121',
-        border: '1px solid #303030',
-        shadow: '0 0 0 9999px rgba(0,0,0,0.55)'
+        background: 'rgba(24, 24, 24, 0.84)',
+        picker: 'rgba(20, 20, 20, 0.95)',
+        tabs: 'rgba(255, 255, 255, 0.05)',
+        border: '1px solid rgba(255, 255, 255, 0.14)',
+        shadow: '0 18px 60px rgba(0, 0, 0, 0.5)'
       };
 }
 
@@ -709,6 +780,10 @@ export function initAppearance() {
     logReport('page');
     clearGreySurfaces();
     queueGreyScan();
+    if (isOledCareEnabled()) {
+      setTimeout(() => logLargeBackgrounds('page+2s'), 2000);
+      setTimeout(() => logLargeBackgrounds('page+6s'), 6000);
+    }
   });
   // Soon after a key (a panel opening), and once more when YouTube's
   // animation has settled.
@@ -717,6 +792,11 @@ export function initAppearance() {
     () => {
       queueGreyScan();
       setTimeout(() => queueGreyScan(0), GREY_SCAN_FOLLOW_UP_MS);
+      const now = Date.now();
+      if (isOledCareEnabled() && now - lastBackgroundLogAt > 4000) {
+        lastBackgroundLogAt = now;
+        setTimeout(() => logLargeBackgrounds('key'), 1200);
+      }
     },
     true
   );

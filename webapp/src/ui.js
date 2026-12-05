@@ -680,7 +680,7 @@ export function userScriptStartUI() {
       top: `${Math.round(pageRect.top - containerRect.top)}px`,
       width: `${Math.round(pageRect.width * 0.64)}px`,
       zIndex: '5',
-      background: menuColors().oled ? '#000000' : '#0f0f0f'
+      background: menuColors().picker
     });
     uiContainer.appendChild(box);
 
@@ -843,7 +843,7 @@ export function userScriptStartUI() {
       animation: 'none',
       boxShadow: colors.shadow
     });
-    divTitle.style.background = colors.background;
+    divTitle.style.background = 'transparent';
     divTitle.style.boxShadow = 'none';
 
     const bodyHeight = Math.max(
