@@ -66,7 +66,8 @@ export default {
     background_black50: "Czarne 50%",
     background_black75: "Czarne 75%",
     background_black100: "Czarne 100%",
-    subtitlesHint: "Czcionkę i rozmiar ustawiasz w napisach YouTube (teraz są zapamiętywane). Opóźnienie i tłumaczenie działają od następnych wczytanych napisów."
+    subtitlesHint: "Czcionkę i rozmiar ustawiasz w napisach YouTube (teraz są zapamiętywane). Opóźnienie i tłumaczenie działają od następnych wczytanych napisów.",
+    edgeFrame: "Ramka testowa krawędzi (czerwona = skrajny piksel aplikacji)"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'intro', outro: 'zakończenie', interaction: 'interakcja',
