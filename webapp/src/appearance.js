@@ -828,6 +828,44 @@ export function runPseudoProbe() {
   return line;
 }
 
+// --- Pointer reach (log) ---------------------------------------------------------
+//
+// Where the Magic Remote pointer gets to, against the window and the page's
+// boxes: tells a strip outside the app's surface from a black page element.
+export function installPointerReport() {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let changed = false;
+  const onMove = (evt) => {
+    const x = evt.clientX;
+    const y = evt.clientY;
+    if (typeof x !== 'number' || typeof y !== 'number') return;
+    if (x < minX) { minX = x; changed = true; }
+    if (x > maxX) { maxX = x; changed = true; }
+    if (y < minY) { minY = y; changed = true; }
+    if (y > maxY) { maxY = y; changed = true; }
+  };
+  window.addEventListener('mousemove', onMove, true);
+  window.addEventListener('pointermove', onMove, true);
+  const box = (sel) => {
+    const el = document.querySelector(sel);
+    if (!el || !el.getBoundingClientRect) return `${sel}=-`;
+    const r = el.getBoundingClientRect();
+    return `${sel}=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+  };
+  setInterval(() => {
+    if (!changed) return;
+    changed = false;
+    console.info(
+      `[ytaf pointer] x=${minX}..${maxX} y=${minY}..${maxY} | window=${window.innerWidth}x${window.innerHeight} ` +
+        `screen=${window.screen ? window.screen.width + 'x' + window.screen.height : '-'} dpr=${window.devicePixelRatio} | ` +
+        [box('html'), box('body'), box('ytlr-app'), box('ytlr-guide-response'), box('.ytLrGuideResponseMask'), box('ytlr-surface-page')].join(' ')
+    );
+  }, 3000);
+}
+
 export function staticCss() {
   return (
     [
@@ -860,6 +898,11 @@ export function initAppearance() {
   syncUiBrightness();
 
   setTimeout(() => logReport('start+8s'), 8000);
+  try {
+    installPointerReport();
+  } catch (err) {
+    console.warn('[ytaf pointer] report failed', err);
+  }
   setTimeout(() => {
     try {
       runPseudoProbe();
