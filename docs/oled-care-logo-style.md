@@ -11,6 +11,13 @@ Ported from [foxi69/youtube-webos](https://github.com/foxi69/youtube-webos) (You
 | UI brightness (100…40 %), never dims the video | `uiBrightness` | 100 | `syncUiBrightness()` (`src/ui.js`) |
 | RED button: OLED black overlay | `enableOledBlackOverlayKey` | on | `oled_toggle` action (`src/ui.js`) |
 
+## App icon and title
+
+Also from foxi69: `assets/icon.png` (80×80) and `assets/largeIcon.png` (130×130), the YouTube logo on white, with
+`iconColor` `#FFFFFF` and the title spelled `YouTube` in `starterless-cobalt/appinfo.json` (was `Youtube`,
+`#173f5f`). The starterless packaging copies only these two icons. The legacy Makefile path (`mediumLargeIcon`,
+`extraLargeIcon`, `bgImage`, splash…) is unchanged: foxi69 has no images in those sizes.
+
 ## Checked against the YouTube TV bundle Cobalt gets
 
 On 2026-12-05 the full YouTube TV app (base, main and all 838 lazy modules, JS and CSS) was downloaded twice: with a
