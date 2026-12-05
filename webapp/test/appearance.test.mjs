@@ -251,7 +251,7 @@ test('grey panels: large and opaque YouTube greys only', () => {
     'not a grey'
   );
   assert.ok(isGreySurface(1920, 600, 'rgb(18, 18, 18)', 1920, 1080), 'other dark grey');
-  assert.ok(isGreySurface(1920, 600, 'rgba(33, 33, 33, 0.95)', 1920, 1080), 'nearly opaque');
+  assert.ok(!isGreySurface(1920, 600, 'rgba(33, 33, 33, 0.95)', 1920, 1080), 'translucent: a scrim');
   assert.ok(!isGreySurface(1920, 600, 'rgb(62, 166, 255)', 1920, 1080), 'a colour');
   assert.ok(!isGreySurface(1920, 600, 'rgb(96, 96, 96)', 1920, 1080), 'light grey');
 });

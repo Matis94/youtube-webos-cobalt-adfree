@@ -263,10 +263,14 @@ export function oledCss() {
     ),
     eachRule(oled(['.ytLrGuideResponseGradient']), 'display: none !important;'),
     eachRule(oled(['.iha0pc']), 'color: #000 !important;'),
-    eachRule(
-      oled(['ytlr-player-focus-ring']),
-      'border: 0.375rem solid rgb(200, 200, 200) !important;'
-    ),
+    // The frame around the small player (settings open): YouTube's white
+    // border stays; its inset shadow in grey #0f0f0f (the corners) is drawn
+    // black, at the thickness YouTube gave it (marked by the scan).
+    eachRule(oled([`ytlr-player-focus-ring.${RING_CLASS}-s`]), 'box-shadow: inset 0 0 0 0.1875rem #000 !important;'),
+    eachRule(oled([`ytlr-player-focus-ring.${RING_CLASS}-l`]), 'box-shadow: inset 0 0 0 0.5rem #000 !important;'),
+    // The small player's backdrop, black at once (it is grey only while the
+    // player is small; the video's punch-out clears it where the video is).
+    eachRule(oled(['.WEB_PAGE_TYPE_WATCH ytlr-player-container']), 'background-color: #000 !important;'),
     eachRule(
       gated(`${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS}`, [
         '.UGcxnc .dxLAmd',
@@ -334,6 +338,7 @@ function applyOledMode() {
 // after key presses; each new kind is logged so it can join the list.
 
 const GREY_CLASS = 'ytaf-oled-grey';
+const RING_CLASS = 'ytaf-ring-black';
 export const YOUTUBE_GREYS = [
   'rgb(15, 15, 15)',
   'rgb(24, 24, 24)',
@@ -363,7 +368,8 @@ export function isGreySurface(
 
 /**
  * Any dark neutral grey YouTube may use (r = g = b within 3, 10..48), opaque
- * or nearly (alpha >= 0.9): scrims over the video (alpha 0.8 and under) stay.
+ * only: a translucent one is a scrim over a picture (a channel banner, the
+ * video), and black there would hide it.
  */
 export function isDarkNeutralGrey(background) {
   const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(String(background));
@@ -372,7 +378,7 @@ export function isDarkNeutralGrey(background) {
   const g = Number(m[2]);
   const b = Number(m[3]);
   const a = m[4] === undefined ? 1 : Number(m[4]);
-  if (a < 0.9) return false;
+  if (a < 1) return false;
   if (Math.max(r, g, b) - Math.min(r, g, b) > 3) return false;
   return r >= 10 && r <= 48;
 }
@@ -440,8 +446,32 @@ function ownClasses(el) {
     .join('.');
 }
 
+/** The small player's frame: its grey inset shadow, by thickness. */
+export function markFocusRings() {
+  const rings = document.getElementsByTagName
+    ? document.getElementsByTagName('ytlr-player-focus-ring')
+    : [];
+  let marked = 0;
+  for (let i = 0; i < rings.length; i++) {
+    const shadow = String((rings[i].style && rings[i].style.boxShadow) || '');
+    const grey = shadow.indexOf('15, 15, 15') !== -1 || shadow.toLowerCase().indexOf('#0f0f0f') !== -1;
+    const size = !grey ? '' : shadow.indexOf('0.5rem') !== -1 ? 'l' : 's';
+    for (const s of ['s', 'l']) {
+      if (s === size) rings[i].classList.add(`${RING_CLASS}-${s}`);
+      else rings[i].classList.remove(`${RING_CLASS}-${s}`);
+    }
+    if (size) marked += 1;
+  }
+  return marked;
+}
+
 export function scanGreySurfaces() {
   if (!ROOT().classList.contains(OLED_CLASS)) return 0;
+  try {
+    markFocusRings();
+  } catch (err) {
+    // the frame stays as YouTube draws it
+  }
   const app = document.querySelector('ytlr-app') || document.body;
   if (!app || !app.getElementsByTagName) return 0;
   const vw = window.innerWidth || 1920;
