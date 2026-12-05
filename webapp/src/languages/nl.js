@@ -8,7 +8,18 @@ export default {
     filler: 'Opvulling/uitweidingen overslaan', hook: 'Intro/groet overslaan',
     subtitleOn: 'Ondertitels: AAN', subtitleOff: 'Ondertitels: UIT',
     subtitleUnavailable: 'Ondertitels niet beschikbaar',
-    openHint: 'Druk op [GROEN] voor YouTube-extra’s'
+    openHint: 'Druk op [GROEN] voor YouTube-extra’s',
+    appearance: "Weergave (OLED)",
+    logoStyle: "YouTube-logo",
+    logoStyle_default: "Standaard",
+    logoStyle_premium: "Premium",
+    logoStyle_hidden: "Verborgen",
+    oledCare: "OLED-Care-modus (echt zwart)",
+    videoShelfOpacity: "Dekking achter videorijen (OLED-Care)",
+    uiBrightness: "Helderheid interface (video blijft gelijk)",
+    oledBlackOverlayKey: "RODE knop: OLED-zwart scherm",
+    oledBlackOverlayOn: "OLED-zwart scherm aan",
+    oledBlackOverlayOff: "OLED-zwart scherm uit"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'intro', outro: 'outro', interaction: 'interactie', selfpromo: 'zelfpromotie',

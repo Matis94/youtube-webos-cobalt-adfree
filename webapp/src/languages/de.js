@@ -23,7 +23,18 @@ export default {
     subtitleOn: 'Untertitel: EIN',
     subtitleOff: 'Untertitel: AUS',
     subtitleUnavailable: 'Untertitel nicht verfügbar',
-    openHint: 'Grün drücken für YouTube-Extras'
+    openHint: 'Grün drücken für YouTube-Extras',
+    appearance: "Darstellung (OLED)",
+    logoStyle: "YouTube-Logo",
+    logoStyle_default: "Standard",
+    logoStyle_premium: "Premium",
+    logoStyle_hidden: "Ausgeblendet",
+    oledCare: "OLED-Care-Modus (echtes Schwarz)",
+    videoShelfOpacity: "Deckkraft der Videoleisten (OLED-Care)",
+    uiBrightness: "UI-Helligkeit (Video bleibt unverändert)",
+    oledBlackOverlayKey: "ROTE Taste: OLED-Schwarzbild",
+    oledBlackOverlayOn: "OLED-Schwarzbild an",
+    oledBlackOverlayOff: "OLED-Schwarzbild aus"
   },
   sponsorBlock: {
     sponsor: 'Sponsor',

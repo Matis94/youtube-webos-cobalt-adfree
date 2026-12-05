@@ -16,6 +16,7 @@ import { userScriptStartSponsorBlock } from './sponsorblock.js';
 import { userScriptStartReturnYouTubeDislike } from './returnyoutubedislike.js';
 import { resetAutoLogin } from './auto-login.js';
 import { installQualityPreference } from './quality-preference.mjs';
+import { initAppearance } from './appearance.js';
 
 console.info('[ytaf] adblock-main.js LOADED, all imports successful');
 
@@ -103,6 +104,14 @@ export async function startUserScript() {
     handleInitialLaunch();
   } catch (err) {
     console.warn('[ytaf] Failed to apply startup page:', err);
+  }
+
+  try {
+    // Logo and OLED-Care rules before anything else, so YouTube's first
+    // header paint already uses them.
+    initAppearance();
+  } catch (err) {
+    console.warn('[ytaf] Failed to start appearance options:', err);
   }
 
   try {

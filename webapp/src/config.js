@@ -16,7 +16,13 @@ const defaultConfig = {
   enableAutoLogin: true,
   enableReturnYouTubeDislike: true,
   enableShorts: true,
-  qualityPreference: 'auto'
+  qualityPreference: 'auto',
+  // Appearance (appearance.js, ported from foxi69/youtube-webos)
+  logoStyle: 'default',
+  enableOledCareMode: false,
+  videoShelfOpacity: 100,
+  uiBrightness: 100,
+  enableOledBlackOverlayKey: true
 };
 
 let localConfig = window.__ytafConfigState;

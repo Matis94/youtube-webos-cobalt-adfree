@@ -8,7 +8,18 @@ export default {
     filler: 'Pular enrolação/desvios', hook: 'Pular gancho/saudação',
     subtitleOn: 'Legendas: ATIVADAS', subtitleOff: 'Legendas: DESATIVADAS',
     subtitleUnavailable: 'Legendas indisponíveis',
-    openHint: 'Pressione [VERDE] para os extras do YouTube'
+    openHint: 'Pressione [VERDE] para os extras do YouTube',
+    appearance: "Aparência (OLED)",
+    logoStyle: "Logótipo do YouTube",
+    logoStyle_default: "Predefinido",
+    logoStyle_premium: "Premium",
+    logoStyle_hidden: "Oculto",
+    oledCare: "Modo OLED-Care (preto puro)",
+    videoShelfOpacity: "Opacidade do fundo das filas (OLED-Care)",
+    uiBrightness: "Brilho da interface (nunca escurece o vídeo)",
+    oledBlackOverlayKey: "Botão VERMELHO: ecrã preto OLED",
+    oledBlackOverlayOn: "Ecrã preto OLED ligado",
+    oledBlackOverlayOff: "Ecrã preto OLED desligado"
   },
   sponsorBlock: {
     sponsor: 'patrocinador', intro: 'introdução', outro: 'encerramento', interaction: 'interação',

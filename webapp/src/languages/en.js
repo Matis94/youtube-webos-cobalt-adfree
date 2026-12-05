@@ -26,7 +26,18 @@ export default {
     subtitleOn: 'Subtitles: ON',
     subtitleOff: 'Subtitles: OFF',
     subtitleUnavailable: 'Subtitles unavailable',
-    openHint: 'Press [GREEN] for YouTube extras'
+    openHint: 'Press [GREEN] for YouTube extras',
+    appearance: "Appearance (OLED)",
+    logoStyle: "YouTube logo",
+    logoStyle_default: "Default",
+    logoStyle_premium: "Premium",
+    logoStyle_hidden: "Hidden",
+    oledCare: "OLED-Care mode (true black UI)",
+    videoShelfOpacity: "Video shelf opacity (OLED-Care)",
+    uiBrightness: "UI brightness (never dims the video)",
+    oledBlackOverlayKey: "RED button: OLED black overlay",
+    oledBlackOverlayOn: "OLED black overlay on",
+    oledBlackOverlayOff: "OLED black overlay off"
   },
   sponsorBlock: {
     sponsor: 'sponsor',

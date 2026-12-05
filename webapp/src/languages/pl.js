@@ -8,7 +8,18 @@ export default {
     filler: 'Pomiń wypełniacze/dygresje', hook: 'Pomiń wstęp/powitanie',
     subtitleOn: 'Napisy: WŁĄCZONE', subtitleOff: 'Napisy: WYŁĄCZONE',
     subtitleUnavailable: 'Napisy niedostępne',
-    openHint: 'Naciśnij [ZIELONY], aby otworzyć dodatki YouTube'
+    openHint: 'Naciśnij [ZIELONY], aby otworzyć dodatki YouTube',
+    appearance: "Wygląd (OLED)",
+    logoStyle: "Logo YouTube",
+    logoStyle_default: "Domyślne",
+    logoStyle_premium: "Premium",
+    logoStyle_hidden: "Ukryte",
+    oledCare: "Tryb OLED-Care (prawdziwa czerń)",
+    videoShelfOpacity: "Krycie tła półek z filmami (OLED-Care)",
+    uiBrightness: "Jasność interfejsu (nie przyciemnia filmu)",
+    oledBlackOverlayKey: "CZERWONY przycisk: czarny ekran OLED",
+    oledBlackOverlayOn: "Czarny ekran OLED włączony",
+    oledBlackOverlayOff: "Czarny ekran OLED wyłączony"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'intro', outro: 'zakończenie', interaction: 'interakcja',

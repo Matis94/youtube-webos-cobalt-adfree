@@ -14,6 +14,16 @@ import {
   isSubtitleShortcut,
   toggleSubtitles
 } from './subtitle-shortcut.js';
+import {
+  LOGO_STYLES,
+  SHELF_OPACITY_STEPS,
+  UI_BRIGHTNESS_STEPS,
+  endOledBlackout,
+  isRedKey,
+  menuColors,
+  syncNotificationOled,
+  toggleOledBlackout
+} from './appearance.js';
 
 let lastTabIndex = 0;
 
@@ -31,6 +41,7 @@ export function userScriptStartUI() {
   const ARROW_KEY_CODE = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
   const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   let lastGreenKeyAt = 0;
+  let lastRedKeyAt = 0;
   let currentFocusIndex = -1;
   let menuScrollFrame = null;
   let menuOffset = 0;
@@ -408,6 +419,64 @@ export function userScriptStartUI() {
   );
   uiContainer.appendChild(sponsorBlock);
 
+  // Appearance (appearance.js, ported from foxi69/youtube-webos)
+  const appearance = document.createElement('div');
+  appearance.classList.add('blockquote');
+  const appearanceTitle = document.createElement('div');
+  appearanceTitle.classList.add('small');
+  appearanceTitle.textContent = text('appearance');
+  appearance.appendChild(appearanceTitle);
+  appearance.appendChild(
+    choiceTools.add(
+      '__logo_style',
+      text('logoStyle'),
+      configRead('logoStyle'),
+      LOGO_STYLES.map((value) => ({
+        value,
+        label: text('logoStyle_' + value)
+      })),
+      callbackConfig('logoStyle')
+    )
+  );
+  appearance.appendChild(
+    checkboxTools.add(
+      '__oled_care',
+      text('oledCare'),
+      configRead('enableOledCareMode'),
+      (newState) => {
+        configWrite('enableOledCareMode', newState);
+        if (isContainerOpen()) applyVisibleContainerStyles();
+      }
+    )
+  );
+  appearance.appendChild(
+    choiceTools.add(
+      '__video_shelf_opacity',
+      text('videoShelfOpacity'),
+      Number(configRead('videoShelfOpacity')),
+      SHELF_OPACITY_STEPS.map((value) => ({ value, label: `${value}%` })),
+      callbackConfig('videoShelfOpacity')
+    )
+  );
+  appearance.appendChild(
+    choiceTools.add(
+      '__ui_brightness',
+      text('uiBrightness'),
+      Number(configRead('uiBrightness')),
+      UI_BRIGHTNESS_STEPS.map((value) => ({ value, label: `${value}%` })),
+      callbackConfig('uiBrightness')
+    )
+  );
+  appearance.appendChild(
+    checkboxTools.add(
+      '__oled_black_overlay_key',
+      text('oledBlackOverlayKey'),
+      configRead('enableOledBlackOverlayKey'),
+      callbackConfig('enableOledBlackOverlayKey')
+    )
+  );
+  uiContainer.appendChild(appearance);
+
   menuContent = document.createElement('div');
   menuContent.classList.add('ytaf-ui-content');
   menuContent.style.position = 'relative';
@@ -459,6 +528,7 @@ export function userScriptStartUI() {
   }
 
   function applyVisibleContainerStyles() {
+    const colors = menuColors();
     Object.assign(uiContainer.style, {
       position: 'fixed',
       display: 'block',
@@ -476,17 +546,19 @@ export function userScriptStartUI() {
       overflow: 'hidden',
       zIndex: '2147483647',
       pointerEvents: 'auto',
-      background: '#05080c',
+      background: colors.background,
       color: '#ffffff',
-      border: '6px solid #37ff77',
+      border: colors.border,
       borderRadius: '12px',
       padding: '24px',
       fontSize: '22px',
       lineHeight: '1.25',
       transform: 'none',
       animation: 'none',
-      boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)'
+      boxShadow: colors.shadow
     });
+    divTitle.style.background = colors.background;
+    divTitle.style.boxShadow = `0 12px 0 ${colors.background}`;
 
     const viewportHeight = Math.max(
       0,
@@ -529,6 +601,8 @@ export function userScriptStartUI() {
       document.activeElement && document.activeElement !== document.body
         ? document.activeElement
         : null;
+    // The blackout sits above the menu, which would open unseen.
+    endOledBlackout();
     suspendSpatialNavigation();
     applyVisibleContainerStyles();
     menuOffset = 0;
@@ -726,6 +800,23 @@ export function userScriptStartUI() {
 
     if (
       !menuOpen &&
+      isRedKey(evt) &&
+      configRead('enableOledBlackOverlayKey')
+    ) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      // Cobalt may repeat a held key without KeyboardEvent.repeat (see Green).
+      const now = Date.now();
+      if (evt.type === 'keydown' && !evt.repeat && now - lastRedKeyAt > 350) {
+        lastRedKeyAt = now;
+        const on = toggleOledBlackout();
+        showNotification(text(on ? 'oledBlackOverlayOn' : 'oledBlackOverlayOff'), 1800, 'green');
+      }
+      return false;
+    }
+
+    if (
+      !menuOpen &&
       isSubtitleShortcut(evt) &&
       toggleSubtitles((state, trackName) => {
         const messageKey = {
@@ -797,6 +888,7 @@ export function showNotification(text, time = 3000, variant = 'yellow') {
     const c = document.createElement('div');
     c.classList.add('ytaf-notification-container');
     document.body.appendChild(c);
+    syncNotificationOled();
   }
 
   const elm = document.createElement('div');
