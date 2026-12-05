@@ -27,11 +27,10 @@
  *
  * Cobalt-specific mechanics:
  *
- *   - Every rule is written into a <style> created from here. The bundled
- *     adblockMain.css is appended by the Cobalt patch only on the page's load
- *     event; a rule in it would miss the first paint of the header.
+ *   - Every rule lives in adblockMain.css (src/appearance.generated.css):
+ *     Cobalt ignores <style> elements created by script (see Gates).
  *   - No CSS custom properties (YouTube's Cobalt stylesheet has none either)
- *     and no classList.toggle(x, force). A <style> is replaced, never edited.
+ *     and no classList.toggle(x, force).
  *   - Previews: foxi69 finds what covers a tile preview with
  *     document.elementsFromPoint, which Cobalt does not offer, and YouTube
  *     moves the preview player with a transform. Instead, OLED-Care is
@@ -48,16 +47,6 @@ function setClass(el, cls, on) {
   else el.classList.remove(cls);
 }
 
-function writeStyle(id, css) {
-  const old = document.getElementById(id);
-  if (old && old.parentNode) old.parentNode.removeChild(old);
-  if (!css) return;
-  const style = document.createElement('style');
-  style.id = id;
-  style.textContent = css;
-  (document.head || document.documentElement).appendChild(style);
-}
-
 // One rule per selector: in CSS, a selector a browser cannot read drops the
 // whole rule it is listed in, and Cobalt reads only a subset.
 export function eachRule(selectors, body) {
@@ -66,43 +55,18 @@ export function eachRule(selectors, body) {
 
 // --- Gates ------------------------------------------------------------------
 //
-// Every rule is gated by a class put on both <html> and <body>, and is
-// written twice, html.cls … and body.cls …: on a TV (log of 2026-12-05) the
-// classes were on <html> and the elements matched, yet no html-gated rule
-// from an injected <style> applied, while auto-login.css, body-gated and in
-// adblockMain.css, does. YouTube rewrites body.className as it navigates, so
-// the body copies are put back whenever <body>'s classes change.
-const gates = new Set();
-
-export function gateSelectors(cls, sel) {
-  // A selector that starts with a class YouTube puts on <body> itself.
-  if (sel.indexOf('.WEB_PAGE_TYPE_') === 0) {
-    return [`html.${cls} ${sel}`, `body.${cls}${sel}`];
-  }
-  return [`html.${cls} ${sel}`, `body.${cls} ${sel}`];
-}
+// Every rule is gated by a class on <html> (YouTube rewrites body.className
+// as it navigates) and lives in src/appearance.generated.css, which goes
+// into adblockMain.css. On a TV (log of 2026-12-05) Cobalt applied rules
+// from that file, html- or body-gated, and none from <style> elements
+// created by script, however they were filled; inline styles work too.
 
 function gated(cls, selectors) {
-  const out = [];
-  selectors.forEach((sel) =>
-    gateSelectors(cls, sel).forEach((g) => out.push(g))
-  );
-  return out;
+  return selectors.map((sel) => `html.${cls} ${sel}`);
 }
 
 function setGate(cls, on) {
-  if (on) gates.add(cls);
-  else gates.delete(cls);
   setClass(ROOT(), cls, on);
-  setClass(document.body, cls, on);
-}
-
-function reapplyBodyGates() {
-  const body = document.body;
-  if (!body) return;
-  gates.forEach((cls) => {
-    if (!body.classList.contains(cls)) body.classList.add(cls);
-  });
 }
 
 function onConfigChange(keys, callback) {
@@ -135,7 +99,6 @@ function watchPageType(callback) {
       return;
     }
     pageObserver = new MutationObserver(() => {
-      reapplyBodyGates();
       const now = isPlayerPage();
       if (now === lastPlayerPage) return;
       lastPlayerPage = now;
@@ -145,7 +108,6 @@ function watchPageType(callback) {
       attributes: true,
       attributeFilter: ['class']
     });
-    reapplyBodyGates();
     lastPlayerPage = isPlayerPage();
     pageListeners.forEach((fn) => fn(lastPlayerPage));
   };
@@ -393,6 +355,11 @@ export function isPreviewPlaying() {
 
 function syncOledClass() {
   const suspended = isOledCareEnabled() && isPreviewPlaying();
+  if (suspended !== !!previewTimer) {
+    console.info(
+      `[ytaf appearance] ${suspended ? 'preview playing: OLED-Care suspended' : 'OLED-Care back'}`
+    );
+  }
   setGate(OLED_CLASS, isOledCareEnabled() && !suspended);
   // A video can be taken out of the page while playing, with no pause event:
   // looked at again every few seconds while suspended.
@@ -599,8 +566,7 @@ export function appearanceDiagnostics() {
   parts.push(
     `oled=${isOledCareEnabled() ? 1 : 0}`,
     `html.oled=${root.classList.contains(OLED_CLASS) ? 1 : 0}`,
-    `preview=${isPreviewPlaying() ? 1 : 0}`,
-    `styles=${['ytaf-logo-style', 'ytaf-oled-style'].filter((id) => document.getElementById(id)).length}`
+    `preview=${isPreviewPlaying() ? 1 : 0}`
   );
   if (container) parts.push(`bg=${computed(container, 'backgroundColor')}`);
   return parts.join(' ');
@@ -608,7 +574,7 @@ export function appearanceDiagnostics() {
 
 // Detail for the log page (net-log.js): what each logo element is, its
 // classes, inline style and computed visibility/opacity/display, its first
-// children; <html>'s classes; the styles we injected and their rule counts.
+// children; <html>'s classes; every OLED-Care target and its background.
 function describe(el) {
   const kids = [];
   for (let i = 0; i < el.children.length && i < 3; i++) {
@@ -634,30 +600,24 @@ export function appearanceDomReport() {
   );
   for (let i = 0; i < logos.length && i < 3; i++)
     lines.push(`logo[${i}] ${describe(logos[i])}`);
-  [
-    'ytaf-logo-style',
-    'ytaf-oled-style',
-    'ytaf-shelf-style',
-    'ytaf-appearance-own-ui'
-  ].forEach((id) => {
-    const el = document.getElementById(id);
-    let rules = '?';
-    try {
-      rules =
-        el && el.sheet && el.sheet.cssRules ? el.sheet.cssRules.length : '?';
-    } catch (err) {
-      rules = 'n/a';
-    }
-    lines.push(
-      `style#${id} ${el ? `present, ${el.parentNode && el.parentNode.tagName} rules=${rules}` : 'MISSING'}`
-    );
+  // Every OLED-Care target on the page: how many, and the first one's
+  // computed background (rgb(0, 0, 0) with OLED-Care on).
+  const targets = OLED_BLACK_SELECTORS.concat(OLED_BLACK_NO_IMAGE_SELECTORS, [
+    OLED_SHELF_SELECTOR,
+    '.hsdF6b'
+  ]);
+  const found = [];
+  targets.forEach((sel) => {
+    const all = document.querySelectorAll(sel);
+    if (!all.length) return;
+    const bg = computed(all[0], 'backgroundColor');
+    const img =
+      sel === '.hsdF6b' ? ` img=${computed(all[0], 'backgroundImage')}` : '';
+    found.push(`${sel} x${all.length} bg=${bg}${img}`);
   });
-  const container = document.getElementById('container');
-  if (container)
-    lines.push(`#container bg=${computed(container, 'backgroundColor')}`);
-  const surface = document.querySelector('ytlr-surface-page');
-  if (surface)
-    lines.push(`ytlr-surface-page bg=${computed(surface, 'backgroundColor')}`);
+  lines.push(
+    `oled targets: ${found.length ? found.join(', ') : 'none on this page'}`
+  );
   return lines.join(' | ');
 }
 
@@ -674,25 +634,10 @@ function logReport(reason) {
   }
 }
 
-// --- Static stylesheet and probes ---------------------------------------------
+// --- Static stylesheet ------------------------------------------------------
 //
 // staticCss() is what scripts/gen-appearance-css.mjs writes to
-// src/appearance.generated.css, which goes into adblockMain.css, the file
-// Cobalt is known to apply (see Gates). The same rules are also injected as
-// <style> elements; whichever Cobalt applies, wins.
-//
-// The probes tell, in the log, which of the ways to style a page this Cobalt
-// applies: rules in adblockMain.css, html- and body-gated; <style> elements
-// filled before or after insertion or with a text node; an inline style.
-
-const PROBE_ON = 'ytaf-probe-on';
-export function probeCss() {
-  return [
-    '.ytaf-probe-file { opacity: 0.31 !important; }',
-    `html.${PROBE_ON} .ytaf-probe-file-html { opacity: 0.32 !important; }`,
-    `body.${PROBE_ON} .ytaf-probe-file-body { opacity: 0.33 !important; }`
-  ].join('\n');
-}
+// src/appearance.generated.css (see Gates).
 
 export function staticCss() {
   return (
@@ -701,96 +646,9 @@ export function staticCss() {
       logoCss(),
       oledCss(),
       shelfOpacityCss(),
-      ownUiCss(),
-      probeCss()
+      ownUiCss()
     ].join('\n') + '\n'
   );
-}
-
-function runCssProbes() {
-  if (!document.body) return;
-  const box = document.createElement('div');
-  box.style.position = 'fixed';
-  box.style.left = '-50px';
-  box.style.top = '-50px';
-  box.style.width = '10px';
-  box.style.height = '10px';
-  document.body.appendChild(box);
-  setClass(ROOT(), PROBE_ON, true);
-  setClass(document.body, PROBE_ON, true);
-  const probe = (cls) => {
-    const el = document.createElement('div');
-    el.className = cls;
-    box.appendChild(el);
-    return el;
-  };
-  const results = [];
-  const check = (name, el, expected) => {
-    const op = computed(el, 'opacity');
-    results.push(
-      `${name}=${Math.abs(Number(op) - expected) < 0.005 ? 'yes' : `no(${op})`}`
-    );
-  };
-  const files = [
-    ['file', probe('ytaf-probe-file'), 0.31],
-    ['file-html', probe('ytaf-probe-file-html'), 0.32],
-    ['file-body', probe('ytaf-probe-file-body'), 0.33]
-  ];
-  // <style> filled before insertion (what writeStyle does).
-  const s1 = document.createElement('style');
-  s1.textContent = '.ytaf-probe-dyn1 { opacity: 0.41 !important; }';
-  (document.head || document.documentElement).appendChild(s1);
-  // <style> filled after insertion.
-  const s2 = document.createElement('style');
-  (document.head || document.documentElement).appendChild(s2);
-  s2.textContent = '.ytaf-probe-dyn2 { opacity: 0.42 !important; }';
-  // <style> with a text node.
-  const s3 = document.createElement('style');
-  s3.appendChild(
-    document.createTextNode('.ytaf-probe-dyn3 { opacity: 0.43 !important; }')
-  );
-  (document.head || document.documentElement).appendChild(s3);
-  // Gated rules in an injected <style>.
-  const s4 = document.createElement('style');
-  s4.textContent =
-    `html.${PROBE_ON} .ytaf-probe-dyn-html { opacity: 0.44 !important; }\n` +
-    `body.${PROBE_ON} .ytaf-probe-dyn-body { opacity: 0.45 !important; }`;
-  (document.head || document.documentElement).appendChild(s4);
-  // <style> in <body>.
-  const s5 = document.createElement('style');
-  s5.textContent = '.ytaf-probe-dyn5 { opacity: 0.46 !important; }';
-  document.body.appendChild(s5);
-  const inline = probe('');
-  inline.style.opacity = '0.51';
-  const dyn = [
-    ['style-before', probe('ytaf-probe-dyn1'), 0.41],
-    ['style-after', probe('ytaf-probe-dyn2'), 0.42],
-    ['style-textnode', probe('ytaf-probe-dyn3'), 0.43],
-    ['style-html', probe('ytaf-probe-dyn-html'), 0.44],
-    ['style-body', probe('ytaf-probe-dyn-body'), 0.45],
-    ['style-in-body', probe('ytaf-probe-dyn5'), 0.46],
-    ['inline', inline, 0.51]
-  ];
-  // Styles are resolved on the next frames; look after a moment.
-  setTimeout(() => {
-    files
-      .concat(dyn)
-      .forEach(([name, el, expected]) => check(name, el, expected));
-    let sheets = '?';
-    try {
-      sheets = document.styleSheets ? document.styleSheets.length : 'none';
-    } catch (err) {
-      sheets = 'n/a';
-    }
-    console.info(
-      `[ytaf appearance] css probes: ${results.join(' ')} styleSheets=${sheets}`
-    );
-    [s1, s2, s3, s4, s5, box].forEach(
-      (el) => el.parentNode && el.parentNode.removeChild(el)
-    );
-    setClass(ROOT(), PROBE_ON, false);
-    setClass(document.body, PROBE_ON, false);
-  }, 1500);
 }
 
 // --- Start ------------------------------------------------------------------
@@ -800,11 +658,6 @@ let started = false;
 export function initAppearance() {
   if (started) return;
   started = true;
-
-  writeStyle('ytaf-logo-style', logoCss());
-  writeStyle('ytaf-oled-style', oledCss());
-  writeStyle('ytaf-shelf-style', shelfOpacityCss());
-  writeStyle('ytaf-appearance-own-ui', ownUiCss());
 
   applyLogoStyle();
   applyOledMode();
@@ -816,13 +669,6 @@ export function initAppearance() {
   syncUiBrightness();
 
   setTimeout(() => logReport('start+8s'), 8000);
-  setTimeout(() => {
-    try {
-      runCssProbes();
-    } catch (err) {
-      console.warn('[ytaf appearance] css probes failed', err);
-    }
-  }, 10000);
   setTimeout(() => logReport('start+30s'), 30000);
   onConfigChange(['logoStyle', 'enableOledCareMode'], (key) =>
     setTimeout(() => logReport(`changed ${key}`), 800)

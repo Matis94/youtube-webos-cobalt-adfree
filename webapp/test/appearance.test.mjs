@@ -119,28 +119,12 @@ test('OLED CSS leaves out what would add black on the Cobalt stylesheet', () => 
 
 test("OLED CSS keeps YouTube's own transparent states, last", () => {
   const css = appearance.oledCss();
-  const n = appearance.OLED_KEEP_TRANSPARENT_SELECTORS.length * 2;
+  const n = appearance.OLED_KEEP_TRANSPARENT_SELECTORS.length;
   const last = css.trim().split('\n').slice(-n).join('\n');
   for (const sel of appearance.OLED_KEEP_TRANSPARENT_SELECTORS) {
     assert.ok(last.includes(`html.oled-theme-active ${sel}`), sel);
   }
-  assert.ok(
-    last.includes('body.oled-theme-active.WEB_PAGE_TYPE_WATCH #container')
-  );
   assert.match(last, /\{ background-color: transparent !important; \}$/);
-});
-
-test('every html-gated rule has a body-gated twin', () => {
-  const css = [
-    appearance.logoCss(),
-    appearance.oledCss(),
-    appearance.shelfOpacityCss()
-  ].join('\n');
-  const all = css.split('\n').filter(Boolean);
-  const html = all.filter((l) => l.startsWith('html.'));
-  const body = all.filter((l) => l.startsWith('body.'));
-  assert.equal(html.length, body.length);
-  assert.ok(html.length > 30);
 });
 
 test('src/appearance.generated.css is up to date (npm run build regenerates it)', () => {
@@ -162,10 +146,6 @@ test('shelf opacity has one rule pair per menu step', () => {
   for (const step of appearance.SHELF_OPACITY_STEPS) {
     assert.ok(
       css.includes(`html.oled-theme-active.ytaf-shelf-${step} .Jx9xPc`),
-      `${step}`
-    );
-    assert.ok(
-      css.includes(`body.oled-theme-active.ytaf-shelf-${step} .Jx9xPc`),
       `${step}`
     );
     assert.ok(css.includes(`rgba(0, 0, 0, ${step / 100})`), `${step}`);
@@ -238,8 +218,7 @@ test('diagnostics line names what was checked', () => {
     'n=',
     'oled=',
     'html.oled=',
-    'preview=',
-    'styles='
+    'preview='
   ]) {
     assert.ok(line.includes(key), key);
   }

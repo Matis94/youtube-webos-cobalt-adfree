@@ -54,10 +54,13 @@ webOS Cobalt 23 user agent and with the webOS browser one that foxi69 runs under
 
 ## What changed for Cobalt
 
-- **Rules are injected from JS** (`<style id="ytaf-logo-style">`, `ytaf-oled-style`, `ytaf-oled-opacity`,
-  `ytaf-appearance-own-ui`). The Cobalt patch appends `adblockMain.css` only on the page load event, too late for
-  the first header paint.
-- **No `var()`, no `classList.toggle(cls, force)`**. A `<style>` is replaced, never edited in place.
+- **Rules live in `adblockMain.css`**, generated from `appearance.js` into `webapp/src/appearance.generated.css`
+  by `scripts/gen-appearance-css.mjs` (run by `npm run build`; a test checks it is current). Measured on a TV through
+  the log page: Cobalt applies rules from that stylesheet file (html- or body-gated) and inline styles, but **no
+  rule from a `<style>` element created by script**, however it is filled. The first builds of this port injected
+  their rules that way, which is why the logo stayed and OLED-Care changed nothing.
+- **No `var()`, no `classList.toggle(cls, force)`**. Shelf opacity is one class per step of the menu control, since
+  the file cannot hold a computed value.
 - **Previews**: foxi69 finds what covers a tile preview with `document.elementsFromPoint`, which Cobalt does not
   offer, and YouTube places the preview player with a `transform` (`#player-container > .aeeFdf`). Instead, while a
   video plays on a browse page, `html.oled-theme-active` is taken off, so YouTube's own look (under which previews
