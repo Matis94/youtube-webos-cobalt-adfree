@@ -14,12 +14,12 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
@@ -49,15 +49,27 @@ LineBuffer* Buffer() {
 
 int g_port = 0;
 
+// gettimeofday, lseek and sigprocmask rather than clock_gettime, stat and
+// pthread_sigmask: the same code also builds as tools/ytaf-log-preload,
+// which must load against the TV's old glibc (the app needs GLIBC_2.12).
 std::string Timestamp() {
-  struct timespec ts;
-  clock_gettime(CLOCK_REALTIME, &ts);
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  const time_t seconds = tv.tv_sec;
   struct tm tm_local;
-  localtime_r(&ts.tv_sec, &tm_local);
+  localtime_r(&seconds, &tm_local);
   char out[32];
   std::snprintf(out, sizeof(out), "%02d:%02d:%02d.%03ld ", tm_local.tm_hour,
-                tm_local.tm_min, tm_local.tm_sec, ts.tv_nsec / 1000000);
+                tm_local.tm_min, tm_local.tm_sec, static_cast<long>(tv.tv_usec / 1000));
   return out;
+}
+
+// Cobalt handles its signals on a thread of its own (suspend_signals.cc);
+// ours never take them.
+void BlockSignals() {
+  sigset_t all;
+  sigfillset(&all);
+  sigprocmask(SIG_BLOCK, &all, nullptr);
 }
 
 // --- Cobalt's log file --------------------------------------------------------
@@ -69,12 +81,16 @@ std::string Timestamp() {
 constexpr char kCobaltLog[] = "/tmp/cobalt-starterless.log";
 
 off_t FileSize(const char* path) {
-  struct stat st;
-  return stat(path, &st) == 0 ? st.st_size : 0;
+  const int fd = open(path, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  const off_t size = lseek(fd, 0, SEEK_END);
+  close(fd);
+  return size < 0 ? 0 : size;
 }
 
 // Follows `path` from byte `pos` (its size before this run wrote to it).
 void FollowFile(const char* path, off_t pos) {
+  BlockSignals();
   std::string pending;
   char chunk[8192];
   for (;;) {
@@ -83,10 +99,10 @@ void FollowFile(const char* path, off_t pos) {
       usleep(500 * 1000);
       continue;
     }
-    struct stat st;
-    if (fstat(fd, &st) == 0) {
-      if (st.st_size < pos) pos = st.st_size;  // trimmed: carry on from the end
-      while (pos < st.st_size) {
+    const off_t size = lseek(fd, 0, SEEK_END);
+    if (size >= 0) {
+      if (size < pos) pos = size;  // trimmed: carry on from the end
+      while (pos < size) {
         const ssize_t n = pread(fd, chunk, sizeof(chunk), pos);
         if (n <= 0) break;
         pos += n;
@@ -255,11 +271,11 @@ void Handle(int fd, uint32_t peer) {
 int Listen() {
   for (int i = 0; i < ytaf_log::kPortCount; ++i) {
     const int port = ytaf_log::kFirstPort + i;
-    const int fd = socket(AF_INET, SOCK_STREAM, 0);
+    // SOCK_CLOEXEC rather than fcntl (fcntl@GLIBC_2.28, see Timestamp()).
+    const int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) return -1;
     const int one = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
-    fcntl(fd, F_SETFD, FD_CLOEXEC);
     struct sockaddr_in addr;
     std::memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
@@ -276,6 +292,7 @@ int Listen() {
 }
 
 void Serve(int listen_fd) {
+  BlockSignals();
   for (;;) {
     struct sockaddr_in peer;
     socklen_t length = sizeof(peer);
@@ -285,7 +302,6 @@ void Serve(int listen_fd) {
       usleep(200 * 1000);
       continue;
     }
-    fcntl(fd, F_SETFD, FD_CLOEXEC);
     Handle(fd, ntohl(peer.sin_addr.s_addr));
     close(fd);
   }

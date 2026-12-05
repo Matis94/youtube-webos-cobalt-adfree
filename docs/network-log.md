@@ -25,15 +25,22 @@
   page changes: classes on `<html>`, every `ytlr-logo-entity` with its classes, inline style and computed
   visibility/opacity/display, the injected `<style>` elements and their rule counts.
 
-## On an existing runtime: ytaf-launcher
+## On an existing runtime: libytaflog.so
 
-Until a Cobalt runtime with the server is built, `tools/ytaf-launcher` gives the same page on the current one:
-`appinfo.json`'s `main` points to it, it forks the log server (the same `ytaf_log_server.cc`) and then `exec`s
-`./cobalt` with the same arguments, file descriptors and signal state, so webOS keeps the PID it launched and
-nothing else changes for Cobalt. The child detaches from the app's stdio, follows the log file and ends with
-Cobalt. Build it with `scripts/build-ytaf-launcher.sh` (static ARMv7, soft-float ABI)
-and add it with `scripts/repack-release-ipk.py`. With the built-in server, the launcher is not needed: the second
-server finds 8099 taken and the web app talks to the first one that answers.
+Until a Cobalt runtime with the server is built, `tools/ytaf-log-preload` gives the same page on the current one.
+`scripts/repack-release-ipk.py --preload-lib` puts `libytaflog.so` in the app's `lib/` (the cobalt binary's RPATH
+is `$ORIGIN/lib`) and adds it to cobalt's `DT_NEEDED` with patchelf. The dynamic loader then runs its constructor
+before Cobalt's `main()`, inside Cobalt's own process, which starts the same `ytaf_log_server.cc`. `main` in
+`appinfo.json`, the process and its executable path do not change.
+
+Build it with `scripts/build-ytaf-log-preload.sh`: ARMv7 with the runtime's soft-float ABI, linked to the app's own
+`libstdc++`, and checked to need no glibc symbol newer than the runtime does (it needs `GLIBC_2.4`; the runtime
+needs up to `GLIBC_2.12`). That is why the server uses `gettimeofday`, `lseek`, `sigprocmask`, `SOCK_CLOEXEC` and its
+own number parsing, and the library is built with 32-bit `time_t` and no fortify.
+
+A launcher as `main` that `exec`s cobalt does **not** work: the app closes at once on a TV. webOS ties an app's
+Luna permissions to the executable that `main` names, so a process that becomes `cobalt` after starting as
+something else cannot register with the application manager.
 
 ## Privacy
 

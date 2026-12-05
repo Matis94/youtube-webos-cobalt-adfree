@@ -51,6 +51,20 @@ inline bool IsLocalNetwork(uint32_t ip) {
 
 inline bool IsLoopback(uint32_t ip) { return (ip >> 24) == 127; }
 
+// Leading decimal digits of `text` (after spaces), saturating; 0 if none.
+// Not strtoul: newer glibc headers turn that into __isoc23_strtoul, which the
+// TV's glibc does not have (tools/ytaf-log-preload).
+inline uint64_t ParseUnsigned(const char* text) {
+  while (*text == ' ' || *text == '\t') ++text;
+  uint64_t value = 0;
+  for (; *text >= '0' && *text <= '9'; ++text) {
+    const uint64_t digit = static_cast<uint64_t>(*text - '0');
+    if (value > (UINT64_MAX - digit) / 10) return UINT64_MAX;
+    value = value * 10 + digit;
+  }
+  return value;
+}
+
 inline bool IsKeyChar(char c) {
   return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-';
 }
@@ -230,7 +244,8 @@ inline Request ParseRequest(const std::string& data) {
     const std::string header = data.substr(pos, next - pos);
     const size_t colon = header.find(':');
     if (colon != std::string::npos && Lower(header.substr(0, colon)) == "content-length") {
-      r.content_length = static_cast<size_t>(std::strtoul(header.c_str() + colon + 1, nullptr, 10));
+      const uint64_t length = ParseUnsigned(header.c_str() + colon + 1);
+      r.content_length = length > kMaxRequestBytes ? kMaxRequestBytes + 1 : static_cast<size_t>(length);
     }
     pos = next + 2;
   }
@@ -245,7 +260,7 @@ inline uint64_t QuerySince(const std::string& query) {
     if (amp == std::string::npos) amp = query.size();
     const std::string part = query.substr(pos, amp - pos);
     if (part.compare(0, 6, "since=") == 0) {
-      return static_cast<uint64_t>(std::strtoull(part.c_str() + 6, nullptr, 10));
+      return ParseUnsigned(part.c_str() + 6);
     }
     pos = amp + 1;
   }

@@ -78,6 +78,11 @@ void TestRequests() {
   assert(ytaf_log::QuerySince(get.query) == 42);
   assert(ytaf_log::QuerySince("a=1&since=7") == 7);
   assert(ytaf_log::QuerySince("") == 0);
+  assert(ytaf_log::ParseUnsigned(" 123x") == 123);
+  assert(ytaf_log::ParseUnsigned("99999999999999999999999") == UINT64_MAX);
+  const ytaf_log::Request huge = ytaf_log::ParseRequest(
+      "POST /logyt/push HTTP/1.1\r\nContent-Length: 99999999999\r\n\r\n");
+  assert(huge.content_length > ytaf_log::kMaxRequestBytes);
 
   const std::string body = "line one\nline two";
   const ytaf_log::Request post = ytaf_log::ParseRequest(
