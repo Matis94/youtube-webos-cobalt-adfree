@@ -547,6 +547,71 @@ export function appearanceDiagnostics() {
   return parts.join(' ');
 }
 
+// Detail for the log page (net-log.js): what each logo element is, its
+// classes, inline style and computed visibility/opacity/display, its first
+// children; <html>'s classes; the styles we injected and their rule counts.
+function describe(el) {
+  const kids = [];
+  for (let i = 0; i < el.children.length && i < 3; i++) {
+    const c = el.children[i];
+    kids.push(`${String(c.tagName).toLowerCase()}.${c.className || ''}`);
+  }
+  return (
+    `<${String(el.tagName).toLowerCase()} class="${el.className || ''}" ` +
+    `style="${(el.getAttribute && el.getAttribute('style')) || ''}"> ` +
+    `vis=${computed(el, 'visibility')} op=${computed(el, 'opacity')} ` +
+    `display=${computed(el, 'display')} kids=[${kids.join(', ')}]`
+  );
+}
+
+export function appearanceDomReport() {
+  const lines = [`html.class="${ROOT().className}"`];
+  const logos = document.querySelectorAll('ytlr-logo-entity');
+  lines.push(
+    `ytlr-logo-entity x${logos.length}, .lJjg6 x${document.querySelectorAll('.lJjg6').length}`
+  );
+  for (let i = 0; i < logos.length && i < 3; i++)
+    lines.push(`logo[${i}] ${describe(logos[i])}`);
+  [
+    'ytaf-logo-style',
+    'ytaf-oled-style',
+    'ytaf-oled-opacity',
+    'ytaf-appearance-own-ui'
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    let rules = '?';
+    try {
+      rules =
+        el && el.sheet && el.sheet.cssRules ? el.sheet.cssRules.length : '?';
+    } catch (err) {
+      rules = 'n/a';
+    }
+    lines.push(
+      `style#${id} ${el ? `present, ${el.parentNode && el.parentNode.tagName} rules=${rules}` : 'MISSING'}`
+    );
+  });
+  const container = document.getElementById('container');
+  if (container)
+    lines.push(`#container bg=${computed(container, 'backgroundColor')}`);
+  const surface = document.querySelector('ytlr-surface-page');
+  if (surface)
+    lines.push(`ytlr-surface-page bg=${computed(surface, 'backgroundColor')}`);
+  return lines.join(' | ');
+}
+
+let lastReportAt = 0;
+function logReport(reason) {
+  const now = Date.now();
+  if (reason === 'page' && now - lastReportAt < 5000) return;
+  lastReportAt = now;
+  try {
+    console.info(`[ytaf appearance] ${reason}: ${appearanceDiagnostics()}`);
+    console.info(`[ytaf appearance] dom: ${appearanceDomReport()}`);
+  } catch (err) {
+    console.warn('[ytaf appearance] report failed', err);
+  }
+}
+
 // --- Start ------------------------------------------------------------------
 
 let started = false;
@@ -567,6 +632,13 @@ export function initAppearance() {
     syncOledClass();
   });
   syncUiBrightness();
+
+  setTimeout(() => logReport('start+8s'), 8000);
+  setTimeout(() => logReport('start+30s'), 30000);
+  onConfigChange(['logoStyle', 'enableOledCareMode'], (key) =>
+    setTimeout(() => logReport(`changed ${key}`), 800)
+  );
+  watchPageType(() => logReport('page'));
 
   onConfigChange(['logoStyle'], applyLogoStyle);
   onConfigChange(['enableOledCareMode'], applyOledMode);

@@ -34,7 +34,9 @@ export default {
     uiBrightness: "Luminosità dell'interfaccia (mai il video)",
     oledBlackOverlayKey: "Tasto ROSSO: schermo nero OLED",
     oledBlackOverlayOn: "Schermo nero OLED attivo",
-    oledBlackOverlayOff: "Schermo nero OLED disattivato"
+    oledBlackOverlayOff: "Schermo nero OLED disattivato",
+    networkLog: "Log sulla rete locale",
+    networkLogWaiting: "Pagina del log: in attesa del TV…"
   },
   sponsorBlock: {
     sponsor: 'sponsor',

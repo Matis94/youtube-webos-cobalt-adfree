@@ -25,6 +25,7 @@ import {
   syncNotificationOled,
   toggleOledBlackout
 } from './appearance.js';
+import { onNetLogUrl } from './net-log.js';
 
 let lastTabIndex = 0;
 
@@ -490,6 +491,29 @@ export function userScriptStartUI() {
     )
   );
   uiContainer.appendChild(appearance);
+
+  // Local-network log page (net-log.js)
+  const diagnostics = document.createElement('div');
+  diagnostics.classList.add('blockquote');
+  diagnostics.appendChild(
+    checkboxTools.add(
+      '__network_log',
+      text('networkLog'),
+      configRead('enableNetworkLog'),
+      (newState) => {
+        configWrite('enableNetworkLog', newState);
+        if (newState) onNetLogUrl((url) => showNotification(url, 8000, 'green'));
+      }
+    )
+  );
+  const networkLogUrl = document.createElement('div');
+  networkLogUrl.classList.add('small');
+  networkLogUrl.textContent = text('networkLogWaiting');
+  onNetLogUrl((url) => {
+    networkLogUrl.textContent = url;
+  });
+  diagnostics.appendChild(networkLogUrl);
+  uiContainer.appendChild(diagnostics);
 
   menuContent = document.createElement('div');
   menuContent.classList.add('ytaf-ui-content');

@@ -17,6 +17,10 @@ import { userScriptStartReturnYouTubeDislike } from './returnyoutubedislike.js';
 import { resetAutoLogin } from './auto-login.js';
 import { installQualityPreference } from './quality-preference.mjs';
 import { initAppearance } from './appearance.js';
+import { installNetLog } from './net-log.js';
+
+// Already done by adblockPreload.js; here too for a build without it.
+installNetLog();
 
 console.info('[ytaf] adblock-main.js LOADED, all imports successful');
 

@@ -37,7 +37,9 @@ export default {
     uiBrightness: "UI brightness (never dims the video)",
     oledBlackOverlayKey: "RED button: OLED black overlay",
     oledBlackOverlayOn: "OLED black overlay on",
-    oledBlackOverlayOff: "OLED black overlay off"
+    oledBlackOverlayOff: "OLED black overlay off",
+    networkLog: "Log on the local network",
+    networkLogWaiting: "Log page: waiting for the TV…"
   },
   sponsorBlock: {
     sponsor: 'sponsor',

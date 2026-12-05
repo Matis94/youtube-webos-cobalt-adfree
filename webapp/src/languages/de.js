@@ -34,7 +34,9 @@ export default {
     uiBrightness: "UI-Helligkeit (Video bleibt unverändert)",
     oledBlackOverlayKey: "ROTE Taste: OLED-Schwarzbild",
     oledBlackOverlayOn: "OLED-Schwarzbild an",
-    oledBlackOverlayOff: "OLED-Schwarzbild aus"
+    oledBlackOverlayOff: "OLED-Schwarzbild aus",
+    networkLog: "Protokoll im lokalen Netzwerk",
+    networkLogWaiting: "Protokollseite: warte auf den TV…"
   },
   sponsorBlock: {
     sponsor: 'Sponsor',

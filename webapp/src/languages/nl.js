@@ -19,7 +19,9 @@ export default {
     uiBrightness: "Helderheid interface (video blijft gelijk)",
     oledBlackOverlayKey: "RODE knop: OLED-zwart scherm",
     oledBlackOverlayOn: "OLED-zwart scherm aan",
-    oledBlackOverlayOff: "OLED-zwart scherm uit"
+    oledBlackOverlayOff: "OLED-zwart scherm uit",
+    networkLog: "Logboek op het lokale netwerk",
+    networkLogWaiting: "Logpagina: wachten op de tv…"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'intro', outro: 'outro', interaction: 'interactie', selfpromo: 'zelfpromotie',

@@ -19,7 +19,9 @@ export default {
     uiBrightness: "Luminosité de l'interface (jamais la vidéo)",
     oledBlackOverlayKey: "Bouton ROUGE : écran noir OLED",
     oledBlackOverlayOn: "Écran noir OLED activé",
-    oledBlackOverlayOff: "Écran noir OLED désactivé"
+    oledBlackOverlayOff: "Écran noir OLED désactivé",
+    networkLog: "Journal sur le réseau local",
+    networkLogWaiting: "Page du journal : en attente du téléviseur…"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'introduction', outro: 'conclusion', interaction: 'interaction',

@@ -29,6 +29,7 @@ The **v2.0.2 stable release** improves playback at increased speeds by removing 
 - Native starterless Cobalt runtime without the legacy LG Cobalt starter binary
 - LG Magic Remote scroll wheel integration
 - Improved webOS launch/DIAL handling and bundled AAC decoder for livestreams
+- Live log on the local network at `http://<tv-ip>:8099/logyt` (see [docs/network-log.md](docs/network-log.md))
 - Installable `.ipk` package
 
 The configuration screen can be opened with the **GREEN** button on the LG remote.

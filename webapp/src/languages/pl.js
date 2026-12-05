@@ -19,7 +19,9 @@ export default {
     uiBrightness: "Jasność interfejsu (nie przyciemnia filmu)",
     oledBlackOverlayKey: "CZERWONY przycisk: czarny ekran OLED",
     oledBlackOverlayOn: "Czarny ekran OLED włączony",
-    oledBlackOverlayOff: "Czarny ekran OLED wyłączony"
+    oledBlackOverlayOff: "Czarny ekran OLED wyłączony",
+    networkLog: "Log w sieci lokalnej",
+    networkLogWaiting: "Strona logu: czekam na TV…"
   },
   sponsorBlock: {
     sponsor: 'sponsor', intro: 'intro', outro: 'zakończenie', interaction: 'interakcja',

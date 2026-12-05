@@ -19,7 +19,9 @@ export default {
     uiBrightness: "Brillo de la interfaz (nunca atenúa el vídeo)",
     oledBlackOverlayKey: "Botón ROJO: pantalla negra OLED",
     oledBlackOverlayOn: "Pantalla negra OLED activada",
-    oledBlackOverlayOff: "Pantalla negra OLED desactivada"
+    oledBlackOverlayOff: "Pantalla negra OLED desactivada",
+    networkLog: "Registro en la red local",
+    networkLogWaiting: "Página de registro: esperando al televisor…"
   },
   sponsorBlock: {
     sponsor: 'patrocinador', intro: 'introducción', outro: 'final', interaction: 'interacción',

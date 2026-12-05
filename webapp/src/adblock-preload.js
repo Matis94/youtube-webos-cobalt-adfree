@@ -7,6 +7,10 @@ import {
   isGuideResponse,
   stripShortsFromBrowseResponse
 } from './shorts-response-filter.mjs';
+import { installNetLog } from './net-log.js';
+
+// First: the local-network log page gets the console from the start.
+installNetLog();
 
 installPlaybackSpeedCapabilities(window);
 
