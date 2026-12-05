@@ -2,31 +2,41 @@
  * Appearance options ported from foxi69/youtube-webos (YouTube Foxtended):
  *
  *   - YouTube Logo: Default, Premium or Hidden wordmark (logo-style.js there)
- *   - OLED-Care Mode: a true-black browse UI (applyOledMode / initGlobalStyles)
+ *   - OLED-Care Mode: a true-black UI (applyOledMode / initGlobalStyles)
  *   - Video shelf opacity under OLED-Care Mode (syncOledShelfOpacity)
  *   - UI Brightness: dims YouTube's browse UI, never the video
  *   - OLED Black Overlay on the RED button (the oled_toggle action)
  *
- * Differences from the original, all because this runs inside Cobalt rather
- * than the webOS Chromium web app:
+ * Checked against the YouTube TV bundle Cobalt is served (all lazy modules,
+ * fetched with a webOS Cobalt 23 user agent, 2026-12-05) and against the one
+ * the webOS browser is served, which foxi69 tested on. Both use the same
+ * obfuscated class names, but the stylesheets differ (CSS variant "L.CO" for
+ * Cobalt, "L.W" for the browser), and where the difference changes what black
+ * would cover, this file follows the Cobalt one:
+ *
+ *   - .DnwJH (entity metadata) has no background on Cobalt; the browser
+ *     variant gives it #0f0f0f. Painting it would add a black box: left out.
+ *   - .tVp1L ("paid promotion" label) is rgba(0,0,0,0.6) on Cobalt, opaque
+ *     #060606 in the browser variant. Already black, left translucent.
+ *   - .hsdF6b (the fade beside the left menu) is a gradient on Cobalt and a
+ *     solid colour in the browser variant. A background colour would turn the
+ *     fade solid over the first column of tiles: the gradient is kept, black.
+ *   - Where YouTube makes a painted element transparent on purpose (the watch
+ *     page's #container, .QyMBZc .geClSe, .XrAkQ.RAE3Re .AmQJbe), it stays
+ *     transparent: OLED-Care never paints where YouTube paints nothing.
+ *
+ * Cobalt-specific mechanics:
  *
  *   - Every rule is written into a <style> created from here. The bundled
  *     adblockMain.css is appended by the Cobalt patch only on the page's load
  *     event; a rule in it would miss the first paint of the header.
- *   - No CSS custom properties, no :not() and no classList.toggle(x, force):
- *     Cobalt's CSS and DOM subsets do not reliably support them. Classes are
- *     switched with add()/remove().
- *   - A <style> is replaced, never edited in place, when its text changes.
- *   - foxi69's "Fix Black Tile Previews" looks up what covers a preview with
- *     document.elementsFromPoint, which Cobalt does not offer. Here only the
- *     backgrounds OLED-Care Mode itself painted black can cover a preview, so
- *     exactly those (the ones over the middle of the playing video) give way
- *     while a preview plays: see the preview guard below.
- *
- * The obfuscated class names (.geClSe, .AmQJbe...) are YouTube TV's own.
- * Cobalt loads the same leanback bundle as the webOS web app (the RYD code of
- * both projects uses the same .rznqCe/.Ph2lNb), so foxi69's list applies
- * as is, and goes stale the same way when YouTube renames them.
+ *   - No CSS custom properties (YouTube's Cobalt stylesheet has none either)
+ *     and no classList.toggle(x, force). A <style> is replaced, never edited.
+ *   - Previews: foxi69 finds what covers a tile preview with
+ *     document.elementsFromPoint, which Cobalt does not offer, and YouTube
+ *     moves the preview player with a transform. Instead, OLED-Care is
+ *     suspended while a video plays on a browse page: YouTube's own look,
+ *     which shows previews today, is back for exactly that long.
  */
 import { configRead } from './config.js';
 
@@ -150,24 +160,39 @@ export function applyLogoStyle() {
 
 // --- OLED-Care Mode ---------------------------------------------------------
 //
-// foxi69's selector list, unchanged. Gated on <html>: YouTube rewrites
-// body.className on every tab change and would wipe a body class.
+// foxi69's selector list less .tVp1L and .DnwJH (see the top of the file).
+// Most replace a #0f0f0f or #181818 YouTube already paints, so the black
+// covers nothing that was visible before. Three add black where YouTube has
+// none, all by foxi69's design: ytlr-surface-page (the page behind the tiles,
+// which hides YouTube's large background image of the focused video),
+// .p0DeOc (that image, in the player) and .Jx9xPc (behind the row under the
+// player's controls, adjustable with videoShelfOpacity). All three sit
+// behind content (tiles and text are their children or later siblings);
+// over a preview they are lifted with the rest (see Previews). Gated on
+// <html>: YouTube rewrites body.className on every tab change.
+//
+// What each one is, from YouTube's code:
+//   #container           the app's root box (#0f0f0f)
+//   .geClSe              the left menu's backdrop (#0f0f0f)
+//   .ZghAqf              a player controls state (#0f0f0f)
+//   .RAE3Re .AmQJbe      the side panel card on the watch page (#181818)
+//   .qRdzpd.stQChb .TYE3Ed  a two-column page's left column (#0f0f0f)
+//   .k82tDb              ytlr-player-overlay-autoplay-renderer, "Up next" (#0f0f0f)
+//   .p0DeOc              the player's poster layer (#player-container)
+//   .iha0pc              the player's fade layer, drawn in currentColor
+//   .Jx9xPc              the backdrop under the player's lower controls/row
+//   ytlr-surface-page    the page surface (transparent in YouTube's CSS)
 
 const OLED_CLASS = 'oled-theme-active';
 const OLED_TRANSPARENT_SHELF_CLASS = 'oled-transparent-shelf';
-// Given way to while a preview plays (preview guard).
-const OLED_CLEAR_CLASS = 'ytaf-oled-clear';
 
 export const OLED_BLACK_SELECTORS = [
   '#container',
   '.ytLrGuideResponseMask',
   '.geClSe',
-  '.hsdF6b',
   '.ytLrAnimatedOverlayContainer',
   '.ZghAqf',
   '.RAE3Re .AmQJbe',
-  '.tVp1L',
-  '.DnwJH',
   '.qRdzpd.stQChb .TYE3Ed',
   '.k82tDb'
 ];
@@ -176,41 +201,41 @@ const OLED_BLACK_NO_IMAGE_SELECTORS = ['.p0DeOc', 'ytlr-surface-page'];
 // The shelf backdrop: its own rule, alpha from videoShelfOpacity.
 const OLED_SHELF_SELECTOR = '.Jx9xPc';
 
-const oled = (sel) => `html.${OLED_CLASS} ${sel}`;
+// States in which YouTube itself makes a painted element transparent. Each
+// selector is more specific than the black rule it undoes.
+export const OLED_KEEP_TRANSPARENT_SELECTORS = [
+  '.WEB_PAGE_TYPE_WATCH #container',
+  '.app-quality-root .QyMBZc .geClSe',
+  '.XrAkQ.RAE3Re .AmQJbe'
+];
 
-// "The same element, given way to": one more class on its last compound
-// selector, so the clearing rule is more specific than the black one.
-const cleared = (sel) => `html.${OLED_CLASS} ${sel}.${OLED_CLEAR_CLASS}`;
+const oled = (sel) => `html.${OLED_CLASS} ${sel}`;
 
 export function oledCss() {
   const black = OLED_BLACK_SELECTORS.map(oled).join(',\n');
   const blackNoImage = OLED_BLACK_NO_IMAGE_SELECTORS.map(oled).join(',\n');
-  const clearList = OLED_BLACK_SELECTORS.concat(OLED_BLACK_NO_IMAGE_SELECTORS, [
-    OLED_SHELF_SELECTOR
-  ])
-    .map(cleared)
-    .join(',\n');
+  const keep = OLED_KEEP_TRANSPARENT_SELECTORS.map(oled).join(',\n');
   return [
     `${black} { background-color: #000 !important; }`,
     `${blackNoImage} { background-color: #000 !important; background-image: none !important; }`,
+    // The fade beside the left menu: the same gradient, ending in black.
+    `${oled('.hsdF6b')} { background-color: transparent !important;` +
+      ' background-image: linear-gradient(to left, transparent, #000) !important; }',
     `${oled('.ytLrGuideResponseGradient')} { display: none !important; }`,
     `${oled('.iha0pc')} { color: #000 !important; }`,
     `${oled('ytlr-player-focus-ring')} { border: 0.375rem solid rgb(200, 200, 200) !important; }`,
     `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS} .UGcxnc .dxLAmd,\n` +
       `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS} .UGcxnc .Dc2Zic .JkDfAc ` +
       '{ background-color: transparent !important; }',
-    // Must stay last: same !important, higher specificity.
-    `${clearList} { background-color: transparent !important; background-image: none !important; }`
+    // Last: same !important, higher specificity.
+    `${keep} { background-color: transparent !important; }`
   ].join('\n');
 }
 
 export function shelfOpacityCss(percent) {
   const value = Math.max(0, Math.min(100, Number(percent)));
   const alpha = isNaN(value) ? 1 : value / 100;
-  return (
-    `${oled(OLED_SHELF_SELECTOR)} { background-color: rgba(0, 0, 0, ${alpha}) !important; }\n` +
-    `${cleared(OLED_SHELF_SELECTOR)} { background-color: transparent !important; }`
-  );
+  return `${oled(OLED_SHELF_SELECTOR)} { background-color: rgba(0, 0, 0, ${alpha}) !important; }`;
 }
 
 function syncShelfOpacity() {
@@ -225,7 +250,6 @@ export function isOledCareEnabled() {
 
 function applyOledMode() {
   const on = isOledCareEnabled();
-  setClass(ROOT(), OLED_CLASS, on);
   setClass(
     document.querySelector('.ytaf-notification-container'),
     'oled-care',
@@ -233,20 +257,20 @@ function applyOledMode() {
   );
   if (on) syncShelfOpacity();
   else setClass(ROOT(), OLED_TRANSPARENT_SHELF_CLASS, false);
-  syncPreviewGuard();
+  syncOledClass();
 }
 
-// --- Preview guard ----------------------------------------------------------
+// --- Previews ---------------------------------------------------------------
 //
 // A tile preview is YouTube's one player shown under the browse page, a hole
-// punched down to the video plane. A background OLED-Care Mode painted black
-// over it hides the picture while the sound plays (NicholasBly/youtube-webos
-// #231). While a video plays on a browse page, the painted elements over the
-// middle of the video, not containing it, get OLED_CLEAR_CLASS.
+// punched down to the video plane, scaled onto the tile with a transform
+// (#player-container > .aeeFdf). Black backgrounds over it hide the picture
+// while the sound plays (NicholasBly/youtube-webos#231). While a video plays
+// on a browse page, html.oled-theme-active is taken off, so YouTube's own
+// stylesheet, under which previews show, is in force for that long.
 
-const GUARD_TICK_MS = 1000;
-let guardTimer = null;
-let guarded = [];
+const PREVIEW_RECHECK_MS = 2000;
+let previewTimer = null;
 
 function playingVideo() {
   const videos = document.querySelectorAll('video');
@@ -257,79 +281,31 @@ function playingVideo() {
   return null;
 }
 
-function guardCandidates() {
-  const all = OLED_BLACK_SELECTORS.concat(OLED_BLACK_NO_IMAGE_SELECTORS, [
-    OLED_SHELF_SELECTOR
-  ]);
-  return Array.prototype.slice.call(document.querySelectorAll(all.join(',')));
+export function isPreviewPlaying() {
+  return !isPlayerPage() && !!playingVideo();
 }
 
-export function coveringElements(video, candidates) {
-  const r = video.getBoundingClientRect();
-  if (!(r.width > 0 && r.height > 0)) return [];
-  const x = r.left + r.width / 2;
-  const y = r.top + r.height / 2;
-  return candidates.filter((el) => {
-    if (el === video || (el.contains && el.contains(video))) return false;
-    const b = el.getBoundingClientRect();
-    return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-  });
-}
-
-function releaseGuarded() {
-  guarded.forEach((el) => setClass(el, OLED_CLEAR_CLASS, false));
-  guarded = [];
-}
-
-function guardTick() {
-  const video = isOledCareEnabled() && !isPlayerPage() ? playingVideo() : null;
-  if (!video) {
-    stopGuard();
-    return;
-  }
-  const cover = coveringElements(video, guardCandidates());
-  guarded.forEach((el) => {
-    if (cover.indexOf(el) === -1) setClass(el, OLED_CLEAR_CLASS, false);
-  });
-  cover.forEach((el) => setClass(el, OLED_CLEAR_CLASS, true));
-  guarded = cover;
-}
-
-function stopGuard() {
-  if (guardTimer) {
-    clearInterval(guardTimer);
-    guardTimer = null;
-  }
-  releaseGuarded();
-}
-
-function startGuard() {
-  guardTick();
-  if (guarded.length || playingVideo()) {
-    if (!guardTimer) guardTimer = setInterval(guardTick, GUARD_TICK_MS);
+function syncOledClass() {
+  const suspended = isOledCareEnabled() && isPreviewPlaying();
+  setClass(ROOT(), OLED_CLASS, isOledCareEnabled() && !suspended);
+  // A video can be taken out of the page while playing, with no pause event:
+  // looked at again every few seconds while suspended.
+  if (suspended && !previewTimer) {
+    previewTimer = setInterval(syncOledClass, PREVIEW_RECHECK_MS);
+  } else if (!suspended && previewTimer) {
+    clearInterval(previewTimer);
+    previewTimer = null;
   }
 }
 
-function syncPreviewGuard() {
-  if (isOledCareEnabled() && !isPlayerPage() && playingVideo()) startGuard();
-  else stopGuard();
-}
-
-function installPreviewGuard() {
+function installPreviewWatch() {
   const isVideo = (evt) =>
     evt && evt.target && String(evt.target.tagName).toUpperCase() === 'VIDEO';
-  document.addEventListener(
-    'playing',
-    (evt) => {
-      if (isVideo(evt)) syncPreviewGuard();
-    },
-    true
-  );
-  ['pause', 'ended', 'emptied', 'error'].forEach((type) => {
+  ['playing', 'pause', 'ended', 'emptied', 'error'].forEach((type) => {
     document.addEventListener(
       type,
       (evt) => {
-        if (isVideo(evt) && guardTimer) guardTick();
+        if (isVideo(evt) && isOledCareEnabled()) syncOledClass();
       },
       true
     );
@@ -371,7 +347,9 @@ let keepAliveTimer = null;
 
 export function isRedKey(evt) {
   const code = evt.keyCode || evt.which || 0;
-  return code === 403 || code === 166;
+  // 403 only: 166 is kSbKeyBrowserBack in Starboard (foxi69's alternate
+  // red code from webOS browser remotes would catch Back under Cobalt).
+  return code === 403;
 }
 
 export function isOledBlackoutActive() {
@@ -492,10 +470,10 @@ export function initAppearance() {
 
   applyLogoStyle();
   applyOledMode();
-  installPreviewGuard();
+  installPreviewWatch();
   watchPageType(() => {
     syncUiBrightness();
-    syncPreviewGuard();
+    syncOledClass();
   });
   syncUiBrightness();
 

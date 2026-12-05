@@ -11,30 +11,61 @@ Ported from [foxi69/youtube-webos](https://github.com/foxi69/youtube-webos) (You
 | UI brightness (100…40 %), never dims the video | `uiBrightness` | 100 | `syncUiBrightness()` (`src/ui.js`) |
 | RED button: OLED black overlay | `enableOledBlackOverlayKey` | on | `oled_toggle` action (`src/ui.js`) |
 
+## Checked against the YouTube TV bundle Cobalt gets
+
+On 2026-12-05 the full YouTube TV app (base, main and all 838 lazy modules, JS and CSS) was downloaded twice: with a
+webOS Cobalt 23 user agent and with the webOS browser one that foxi69 runs under. Findings:
+
+- **Same class names** in both: every foxi69 selector that exists in one exists in the other. `ytLrGuideResponseMask`,
+  `ytLrAnimatedOverlayContainer` and `ytLrGuideResponseGradient` exist in neither (left from older YouTube versions);
+  they match nothing and are harmless.
+- **Different stylesheets**: Cobalt gets CSS variant `L.CO`, the browser `L.W`. Where that changes what black covers,
+  the port follows the Cobalt one:
+  - `.DnwJH` (entity metadata): no background on Cobalt (`#0f0f0f` in `L.W`). Painting it would add a black box.
+    **Left out.**
+  - `.tVp1L` (`ytlr-paid-content-overlay-renderer`): `rgba(0,0,0,0.6)` on Cobalt, opaque in `L.W`. **Left out**, it
+    is already black and stays translucent over the video.
+  - `.hsdF6b` (the fade beside the left menu): a gradient on Cobalt, solid in `L.W`. A background colour would make
+    the fade solid over the first column of tiles. **Gradient kept**, ending in `#000`.
+- **YouTube's own transparent states are kept**: `.WEB_PAGE_TYPE_WATCH #container`, `.app-quality-root .QyMBZc
+  .geClSe`, `.XrAkQ.RAE3Re .AmQJbe`. OLED-Care never paints where YouTube paints nothing.
+- **What each painted element is**, from YouTube's code: `#container` app root (`#0f0f0f`), `.geClSe` left menu
+  backdrop (`#0f0f0f`), `.ZghAqf` player controls state (`#0f0f0f`), `.RAE3Re .AmQJbe` watch side panel card
+  (`#181818`), `.qRdzpd.stQChb .TYE3Ed` two-column page's left column (`#0f0f0f`), `.k82tDb` "Up next" autoplay
+  overlay (`#0f0f0f`), `.iha0pc` player fade layer (colour only). Three add black where YouTube has none, by foxi69's
+  design: `ytlr-surface-page` (page surface; hides YouTube's large background image), `.p0DeOc` (that image /
+  audio-only artwork, in the player, under the video) and `.Jx9xPc` (backdrop under the player's lower row,
+  adjustable). **None of them is drawn over tiles**: thumbnails and text are their children or later siblings.
+- **Logo**: `ytlr-logo-entity` exists, the wordmark files are `youtube/wordmark/` and
+  `premium/wordmark_truncated/fullcolor_white_57_2x_v2.png`, widths 162/16 = 10.125rem and 172/16 = 10.75rem, and the
+  `left` values are 80rem − width − 3.5rem, as in foxi69.
+- **Every CSS feature used** (`!important`, `visibility:hidden`, `linear-gradient(to left…)`, `rgba()`, `rgb()`,
+  `position:fixed`, `pointer-events:none`, `url()`) appears in YouTube's own Cobalt stylesheet; `var(--…)` appears
+  nowhere in it and is not used here.
+- **z-index**: YouTube's highest on Cobalt is 1001 (a Nintendo Switch-only layer); the black overlay is at 11000, under
+  the notifications (12000) and the menu.
+
 ## What changed for Cobalt
 
 - **Rules are injected from JS** (`<style id="ytaf-logo-style">`, `ytaf-oled-style`, `ytaf-oled-opacity`,
   `ytaf-appearance-own-ui`). The Cobalt patch appends `adblockMain.css` only on the page load event, too late for
   the first header paint.
-- **Cobalt CSS/DOM subset:** no `var()`, no `:not()`, no `classList.toggle(cls, force)`. A `<style>` is replaced,
-  never edited in place. A test checks the generated CSS for `var(` and `:not(`.
-- **Preview guard instead of "Fix Black Tile Previews".** foxi69 finds what covers a tile preview with
-  `document.elementsFromPoint`, which Cobalt does not offer. Here only the backgrounds OLED-Care itself painted black
-  can cover a preview, so while a video plays on a browse page, those of them over the middle of the video (and not
-  containing it) get `ytaf-oled-clear` and go transparent. They are black again when the preview stops.
+- **No `var()`, no `classList.toggle(cls, force)`**. A `<style>` is replaced, never edited in place.
+- **Previews**: foxi69 finds what covers a tile preview with `document.elementsFromPoint`, which Cobalt does not
+  offer, and YouTube places the preview player with a `transform` (`#player-container > .aeeFdf`). Instead, while a
+  video plays on a browse page, `html.oled-theme-active` is taken off, so YouTube's own look (under which previews
+  already show on Cobalt) is in force for exactly that long; the UI goes from `#000` to YouTube's `#0f0f0f` during a
+  preview. To keep it black all the time, turn previews off in YouTube's own settings.
 - **The settings menu** is styled inline in this project, so OLED-Care switches its background to `#000` through
-  `menuColors()` instead of foxi69's `.oled-care` panel CSS. Notifications get `.oled-care`.
-- **RED (403, also 166)** has the same 350 ms debounce as GREEN, because Cobalt can repeat a held key without
-  `KeyboardEvent.repeat`. With the switch off, RED goes to YouTube untouched.
+  `menuColors()`. Notifications get `.oled-care`.
+- **RED is keyCode 403 only** (foxi69 also takes 166, which is `kSbKeyBrowserBack` in Starboard), with the same
+  350 ms debounce as GREEN, because Cobalt can repeat a held key without `KeyboardEvent.repeat`. With the switch off,
+  RED goes to YouTube untouched.
 - The blackout hides SponsorBlock's seek-bar markers (`visibility`), since they carry an inline z-index far above
   any overlay. Opening the menu ends the blackout, as in foxi69. Every 30 minutes two synthetic Up presses keep
-  "Are you still watching?" away.
+  "Are you still watching?" away (the same synthetic-key method auto-login already uses on Cobalt).
 - Not ported: foxi69's panel themes (Fox/Blue/Red), its logo images in the settings panel, the clock, and
   Audio-Only Mode (it rewrites player responses and depends on foxi69's playback-speed state).
-
-The obfuscated YouTube class names (`.geClSe`, `.AmQJbe`, `.Jx9xPc`…) are taken from foxi69 as is. Cobalt loads
-the same leanback bundle (the RYD code of both projects uses the same `.rznqCe`/`.Ph2lNb`), and the names go stale
-in both projects when YouTube renames them.
 
 ## Testing on a TV
 
@@ -42,8 +73,9 @@ in both projects when YouTube renames them.
    background. The wordmark must be aligned, not just swapped.
 2. OLED-Care on: Home, Subscriptions, search, a channel page, the left menu open, and the player's info panels.
    No grey backgrounds should be left, and the focus ring should be light grey.
-3. OLED-Care on with video previews: the preview picture shows (not just its sound), and the page is black again
-   once it stops.
+3. OLED-Care on with video previews: the preview picture shows (not just its sound) while the UI is briefly
+   YouTube's dark grey, and black again once it stops. Press Back from a video: if it keeps playing behind Home, the
+   UI stays grey until it stops.
 4. Shelf opacity 100 → 0 with OLED-Care on: the backdrop under the video rows fades out.
 5. UI brightness 60 %: the browse UI dims, the watch page and Shorts do not, and the GREEN menu and toasts stay
    bright.

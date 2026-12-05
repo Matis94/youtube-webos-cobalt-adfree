@@ -80,7 +80,7 @@ test('logo style switches exactly one class on <html>', () => {
   }
 });
 
-test('OLED CSS paints every foxi69 selector and clears them after', () => {
+test('OLED CSS paints every listed selector black', () => {
   const css = appearance.oledCss();
   for (const sel of appearance.OLED_BLACK_SELECTORS) {
     assert.ok(
@@ -88,18 +88,37 @@ test('OLED CSS paints every foxi69 selector and clears them after', () => {
         css.includes(`html.oled-theme-active ${sel} {`),
       sel
     );
-    assert.ok(
-      css.includes(`html.oled-theme-active ${sel}.ytaf-oled-clear`),
-      sel + ' clear'
-    );
   }
-  assert.ok(
-    css.lastIndexOf('ytaf-oled-clear') > css.indexOf('background-color: #000')
-  );
   assert.match(
     css,
     /html\.oled-theme-active ytlr-surface-page[^{]*\{ background-color: #000 !important; background-image: none !important; \}/
   );
+});
+
+test('OLED CSS leaves out what would add black on the Cobalt stylesheet', () => {
+  const css = appearance.oledCss();
+  // No background on Cobalt / already translucent black on Cobalt.
+  assert.ok(!css.includes('.DnwJH'));
+  assert.ok(!css.includes('.tVp1L'));
+  // The fade beside the left menu stays a fade.
+  assert.match(
+    css,
+    /html\.oled-theme-active \.hsdF6b \{ background-color: transparent !important; background-image: linear-gradient\(to left, transparent, #000\) !important; \}/
+  );
+  assert.ok(!appearance.OLED_BLACK_SELECTORS.includes('.hsdF6b'));
+});
+
+test("OLED CSS keeps YouTube's own transparent states, last", () => {
+  const css = appearance.oledCss();
+  const lastRule = css
+    .trim()
+    .split('\n')
+    .slice(-appearance.OLED_KEEP_TRANSPARENT_SELECTORS.length)
+    .join('\n');
+  for (const sel of appearance.OLED_KEEP_TRANSPARENT_SELECTORS) {
+    assert.ok(lastRule.includes(`html.oled-theme-active ${sel}`), sel);
+  }
+  assert.match(lastRule, /\{ background-color: transparent !important; \}$/);
 });
 
 test('generated CSS stays inside the Cobalt subset', () => {
@@ -118,40 +137,44 @@ test('shelf opacity is clamped to 0..1', () => {
   assert.match(appearance.shelfOpacityCss('x'), /rgba\(0, 0, 0, 1\)/);
 });
 
-test('preview guard picks painted elements over the middle of the video', () => {
-  const rect = (left, top, width, height) => ({
-    left,
-    top,
-    width,
-    height,
-    right: left + width,
-    bottom: top + height
-  });
-  const video = { getBoundingClientRect: () => rect(100, 100, 200, 100) }; // centre 200,150
-  const over = {
-    contains: () => false,
-    getBoundingClientRect: () => rect(0, 0, 1920, 1080)
-  };
-  const beside = {
-    contains: () => false,
-    getBoundingClientRect: () => rect(500, 0, 100, 100)
-  };
-  const parent = {
-    contains: (el) => el === video,
-    getBoundingClientRect: () => rect(0, 0, 1920, 1080)
-  };
-  assert.deepEqual(
-    appearance.coveringElements(video, [over, beside, parent, video]),
-    [over]
-  );
-  const hidden = { getBoundingClientRect: () => rect(0, -1080, 0, 0) };
-  assert.deepEqual(appearance.coveringElements(hidden, [over]), []);
+test('OLED-Care is suspended exactly while a video plays on a browse page', () => {
+  const root = document.documentElement.classList;
+  const body = { classList: classList() };
+  const video = { paused: false, ended: false, error: null };
+  let videos = [];
+  document.body = body;
+  document.querySelectorAll = (sel) => (sel === 'video' ? videos : []);
+  appearance.initAppearance();
+  configWrite('enableOledCareMode', true);
+  assert.ok(root.contains('oled-theme-active'), 'on, nothing playing');
+
+  videos = [video];
+  document.dispatchEvent({ type: 'playing', target: { tagName: 'VIDEO' } });
+  assert.ok(appearance.isPreviewPlaying());
+  assert.ok(!root.contains('oled-theme-active'), 'suspended over a preview');
+
+  video.paused = true;
+  document.dispatchEvent({ type: 'pause', target: { tagName: 'VIDEO' } });
+  assert.ok(root.contains('oled-theme-active'), 'back after the preview');
+
+  video.paused = false;
+  body.classList.add('WEB_PAGE_TYPE_WATCH');
+  document.dispatchEvent({ type: 'playing', target: { tagName: 'VIDEO' } });
+  assert.ok(root.contains('oled-theme-active'), 'stays on while watching');
+
+  configWrite('enableOledCareMode', false);
+  assert.ok(!root.contains('oled-theme-active'), 'off');
+  body.classList.remove('WEB_PAGE_TYPE_WATCH');
+  video.paused = true;
+  document.dispatchEvent({ type: 'pause', target: { tagName: 'VIDEO' } });
 });
 
-test('RED is recognised by both webOS key codes', () => {
+test('RED is 403 only', () => {
   assert.ok(appearance.isRedKey({ keyCode: 403 }));
-  assert.ok(appearance.isRedKey({ which: 166 }));
+  assert.ok(appearance.isRedKey({ which: 403 }));
   assert.ok(!appearance.isRedKey({ keyCode: 404 }));
+  // kSbKeyBrowserBack in Starboard: never RED under Cobalt.
+  assert.ok(!appearance.isRedKey({ keyCode: 166 }));
 });
 
 // The real document key handler from ui.js, menu closed.
