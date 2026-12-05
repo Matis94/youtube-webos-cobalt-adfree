@@ -119,31 +119,57 @@ test('OLED CSS leaves out what would add black on the Cobalt stylesheet', () => 
 
 test("OLED CSS keeps YouTube's own transparent states, last", () => {
   const css = appearance.oledCss();
-  const lastRule = css
-    .trim()
-    .split('\n')
-    .slice(-appearance.OLED_KEEP_TRANSPARENT_SELECTORS.length)
-    .join('\n');
+  const n = appearance.OLED_KEEP_TRANSPARENT_SELECTORS.length * 2;
+  const last = css.trim().split('\n').slice(-n).join('\n');
   for (const sel of appearance.OLED_KEEP_TRANSPARENT_SELECTORS) {
-    assert.ok(lastRule.includes(`html.oled-theme-active ${sel}`), sel);
+    assert.ok(last.includes(`html.oled-theme-active ${sel}`), sel);
   }
-  assert.match(lastRule, /\{ background-color: transparent !important; \}$/);
+  assert.ok(
+    last.includes('body.oled-theme-active.WEB_PAGE_TYPE_WATCH #container')
+  );
+  assert.match(last, /\{ background-color: transparent !important; \}$/);
+});
+
+test('every html-gated rule has a body-gated twin', () => {
+  const css = [
+    appearance.logoCss(),
+    appearance.oledCss(),
+    appearance.shelfOpacityCss()
+  ].join('\n');
+  const all = css.split('\n').filter(Boolean);
+  const html = all.filter((l) => l.startsWith('html.'));
+  const body = all.filter((l) => l.startsWith('body.'));
+  assert.equal(html.length, body.length);
+  assert.ok(html.length > 30);
+});
+
+test('src/appearance.generated.css is up to date (npm run build regenerates it)', () => {
+  const file = readFileSync(
+    new URL('../src/appearance.generated.css', import.meta.url),
+    'utf8'
+  );
+  assert.equal(file, appearance.staticCss());
 });
 
 test('generated CSS stays inside the Cobalt subset', () => {
-  const css =
-    appearance.logoCss() +
-    appearance.oledCss() +
-    appearance.shelfOpacityCss(40);
+  const css = appearance.staticCss();
   assert.ok(!css.includes('var('), 'no custom properties');
   assert.ok(!css.includes(':not('), 'no :not()');
 });
 
-test('shelf opacity is clamped to 0..1', () => {
-  assert.match(appearance.shelfOpacityCss(75), /rgba\(0, 0, 0, 0\.75\)/);
-  assert.match(appearance.shelfOpacityCss(150), /rgba\(0, 0, 0, 1\)/);
-  assert.match(appearance.shelfOpacityCss(-5), /rgba\(0, 0, 0, 0\)/);
-  assert.match(appearance.shelfOpacityCss('x'), /rgba\(0, 0, 0, 1\)/);
+test('shelf opacity has one rule pair per menu step', () => {
+  const css = appearance.shelfOpacityCss();
+  for (const step of appearance.SHELF_OPACITY_STEPS) {
+    assert.ok(
+      css.includes(`html.oled-theme-active.ytaf-shelf-${step} .Jx9xPc`),
+      `${step}`
+    );
+    assert.ok(
+      css.includes(`body.oled-theme-active.ytaf-shelf-${step} .Jx9xPc`),
+      `${step}`
+    );
+    assert.ok(css.includes(`rgba(0, 0, 0, ${step / 100})`), `${step}`);
+  }
 });
 
 test('OLED-Care is suspended exactly while a video plays on a browse page', () => {

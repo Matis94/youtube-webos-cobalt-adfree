@@ -4,7 +4,7 @@
   "description": "Injected adblock and SponsorBlock web app for youtube-webos-cobalt-adfree",
   "main": "index.js",
   "scripts": {
-    "build": "webpack",
+    "build": "node scripts/gen-appearance-css.mjs && webpack",
     "test": "node --test test/*.test.mjs",
     "watch": "webpack --watch"
   },

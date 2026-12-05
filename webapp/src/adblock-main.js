@@ -17,6 +17,8 @@ import { userScriptStartReturnYouTubeDislike } from './returnyoutubedislike.js';
 import { resetAutoLogin } from './auto-login.js';
 import { installQualityPreference } from './quality-preference.mjs';
 import { initAppearance } from './appearance.js';
+// The logo/OLED-Care rules as a stylesheet file (Cobalt applies these).
+import './appearance.generated.css';
 import { installNetLog } from './net-log.js';
 
 // Already done by adblockPreload.js; here too for a build without it.

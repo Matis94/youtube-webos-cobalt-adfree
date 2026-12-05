@@ -64,6 +64,47 @@ export function eachRule(selectors, body) {
   return selectors.map((sel) => `${sel} { ${body} }`).join('\n');
 }
 
+// --- Gates ------------------------------------------------------------------
+//
+// Every rule is gated by a class put on both <html> and <body>, and is
+// written twice, html.cls … and body.cls …: on a TV (log of 2026-12-05) the
+// classes were on <html> and the elements matched, yet no html-gated rule
+// from an injected <style> applied, while auto-login.css, body-gated and in
+// adblockMain.css, does. YouTube rewrites body.className as it navigates, so
+// the body copies are put back whenever <body>'s classes change.
+const gates = new Set();
+
+export function gateSelectors(cls, sel) {
+  // A selector that starts with a class YouTube puts on <body> itself.
+  if (sel.indexOf('.WEB_PAGE_TYPE_') === 0) {
+    return [`html.${cls} ${sel}`, `body.${cls}${sel}`];
+  }
+  return [`html.${cls} ${sel}`, `body.${cls} ${sel}`];
+}
+
+function gated(cls, selectors) {
+  const out = [];
+  selectors.forEach((sel) =>
+    gateSelectors(cls, sel).forEach((g) => out.push(g))
+  );
+  return out;
+}
+
+function setGate(cls, on) {
+  if (on) gates.add(cls);
+  else gates.delete(cls);
+  setClass(ROOT(), cls, on);
+  setClass(document.body, cls, on);
+}
+
+function reapplyBodyGates() {
+  const body = document.body;
+  if (!body) return;
+  gates.forEach((cls) => {
+    if (!body.classList.contains(cls)) body.classList.add(cls);
+  });
+}
+
 function onConfigChange(keys, callback) {
   document.addEventListener('ytaf-config-changed', (evt) => {
     const key = evt && evt.detail && evt.detail.key;
@@ -94,6 +135,7 @@ function watchPageType(callback) {
       return;
     }
     pageObserver = new MutationObserver(() => {
+      reapplyBodyGates();
       const now = isPlayerPage();
       if (now === lastPlayerPage) return;
       lastPlayerPage = now;
@@ -103,6 +145,7 @@ function watchPageType(callback) {
       attributes: true,
       attributeFilter: ['class']
     });
+    reapplyBodyGates();
     lastPlayerPage = isPlayerPage();
     pageListeners.forEach((fn) => fn(lastPlayerPage));
   };
@@ -140,10 +183,17 @@ const logoVariantClass = (name) => `ytaf-logo-${name}`;
 export function logoCss() {
   const rules = Object.keys(LOGO_VARIANTS).map((name) => {
     const v = LOGO_VARIANTS[name];
-    const scope = `html.${logoVariantClass(name)} ytlr-logo-entity`;
+    const cls = logoVariantClass(name);
     return (
-      `${scope} { left: ${v.left} !important; width: ${v.width} !important; }\n` +
-      `${scope} ytlr-thumbnail-details { background-image: url("${v.url}") !important; }`
+      eachRule(
+        gated(cls, ['ytlr-logo-entity']),
+        `left: ${v.left} !important; width: ${v.width} !important;`
+      ) +
+      '\n' +
+      eachRule(
+        gated(cls, ['ytlr-logo-entity ytlr-thumbnail-details']),
+        `background-image: url("${v.url}") !important;`
+      )
     );
   });
   // Hidden: visibility as in foxi69, plus opacity on the element and every
@@ -152,27 +202,24 @@ export function logoCss() {
   // applied to that layer as a whole.
   const hidden = [];
   ['ytlr-redux-connect-ytlr-logo-entity', 'ytlr-logo-entity', '.lJjg6'].forEach(
-    (sel) => {
-      hidden.push(
-        `html.${LOGO_HIDDEN_CLASS} ${sel}`,
-        `html.${LOGO_HIDDEN_CLASS} ${sel} *`
-      );
-    }
+    (sel) => hidden.push(sel, `${sel} *`)
   );
   rules.push(
-    eachRule(hidden, 'visibility: hidden !important; opacity: 0 !important;')
+    eachRule(
+      gated(LOGO_HIDDEN_CLASS, hidden),
+      'visibility: hidden !important; opacity: 0 !important;'
+    )
   );
   return rules.join('\n');
 }
 
 export function applyLogoStyle() {
   const style = configRead('logoStyle');
-  const root = ROOT();
   const known = Object.prototype.hasOwnProperty.call(LOGO_VARIANTS, style);
   const variant = style === 'hidden' ? null : known ? style : 'default';
-  setClass(root, LOGO_HIDDEN_CLASS, style === 'hidden');
+  setGate(LOGO_HIDDEN_CLASS, style === 'hidden');
   Object.keys(LOGO_VARIANTS).forEach((name) => {
-    setClass(root, logoVariantClass(name), name === variant);
+    setGate(logoVariantClass(name), name === variant);
   });
 }
 
@@ -227,52 +274,61 @@ export const OLED_KEEP_TRANSPARENT_SELECTORS = [
   '.XrAkQ.RAE3Re .AmQJbe'
 ];
 
-const oled = (sel) => `html.${OLED_CLASS} ${sel}`;
+const oled = (selectors) => gated(OLED_CLASS, selectors);
 
 export function oledCss() {
-  const shelf = `html.${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS}`;
   return [
+    eachRule(oled(OLED_BLACK_SELECTORS), 'background-color: #000 !important;'),
     eachRule(
-      OLED_BLACK_SELECTORS.map(oled),
-      'background-color: #000 !important;'
-    ),
-    eachRule(
-      OLED_BLACK_NO_IMAGE_SELECTORS.map(oled),
+      oled(OLED_BLACK_NO_IMAGE_SELECTORS),
       'background-color: #000 !important; background-image: none !important;'
     ),
     // The fade beside the left menu: the same gradient, ending in black.
     eachRule(
-      [oled('.hsdF6b')],
+      oled(['.hsdF6b']),
       'background-color: transparent !important; background-image: linear-gradient(to left, transparent, #000) !important;'
     ),
-    eachRule([oled('.ytLrGuideResponseGradient')], 'display: none !important;'),
-    eachRule([oled('.iha0pc')], 'color: #000 !important;'),
+    eachRule(oled(['.ytLrGuideResponseGradient']), 'display: none !important;'),
+    eachRule(oled(['.iha0pc']), 'color: #000 !important;'),
     eachRule(
-      [oled('ytlr-player-focus-ring')],
+      oled(['ytlr-player-focus-ring']),
       'border: 0.375rem solid rgb(200, 200, 200) !important;'
     ),
     eachRule(
-      [`${shelf} .UGcxnc .dxLAmd`, `${shelf} .UGcxnc .Dc2Zic .JkDfAc`],
+      gated(`${OLED_CLASS}.${OLED_TRANSPARENT_SHELF_CLASS}`, [
+        '.UGcxnc .dxLAmd',
+        '.UGcxnc .Dc2Zic .JkDfAc'
+      ]),
       'background-color: transparent !important;'
     ),
     // Last: same !important, higher specificity.
     eachRule(
-      OLED_KEEP_TRANSPARENT_SELECTORS.map(oled),
+      oled(OLED_KEEP_TRANSPARENT_SELECTORS),
       'background-color: transparent !important;'
     )
   ].join('\n');
 }
 
-export function shelfOpacityCss(percent) {
-  const value = Math.max(0, Math.min(100, Number(percent)));
-  const alpha = isNaN(value) ? 1 : value / 100;
-  return `${oled(OLED_SHELF_SELECTOR)} { background-color: rgba(0, 0, 0, ${alpha}) !important; }`;
+// The shelf backdrop: one gate class per step of the menu's control, so the
+// rules can live in the stylesheet file.
+const shelfClass = (percent) => `ytaf-shelf-${percent}`;
+
+export function shelfOpacityCss() {
+  return SHELF_OPACITY_STEPS.map((percent) =>
+    eachRule(
+      gated(`${OLED_CLASS}.${shelfClass(percent)}`, [OLED_SHELF_SELECTOR]),
+      `background-color: rgba(0, 0, 0, ${percent / 100}) !important;`
+    )
+  ).join('\n');
 }
 
 function syncShelfOpacity() {
-  const value = Number(configRead('videoShelfOpacity'));
-  writeStyle('ytaf-oled-opacity', shelfOpacityCss(value));
-  setClass(ROOT(), OLED_TRANSPARENT_SHELF_CLASS, value > 50);
+  let value = Number(configRead('videoShelfOpacity'));
+  if (SHELF_OPACITY_STEPS.indexOf(value) === -1) value = 100;
+  SHELF_OPACITY_STEPS.forEach((percent) =>
+    setGate(shelfClass(percent), percent === value)
+  );
+  setGate(OLED_TRANSPARENT_SHELF_CLASS, value > 50);
 }
 
 export function isOledCareEnabled() {
@@ -287,7 +343,7 @@ function applyOledMode() {
     on
   );
   if (on) syncShelfOpacity();
-  else setClass(ROOT(), OLED_TRANSPARENT_SHELF_CLASS, false);
+  else setGate(OLED_TRANSPARENT_SHELF_CLASS, false);
   syncOledClass();
 }
 
@@ -337,7 +393,7 @@ export function isPreviewPlaying() {
 
 function syncOledClass() {
   const suspended = isOledCareEnabled() && isPreviewPlaying();
-  setClass(ROOT(), OLED_CLASS, isOledCareEnabled() && !suspended);
+  setGate(OLED_CLASS, isOledCareEnabled() && !suspended);
   // A video can be taken out of the page while playing, with no pause event:
   // looked at again every few seconds while suspended.
   if (suspended && !previewTimer) {
@@ -445,7 +501,7 @@ export function endOledBlackout() {
   const overlay = document.getElementById(BLACKOUT_ID);
   if (!overlay) return false;
   if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-  setClass(ROOT(), BLACKOUT_CLASS, false);
+  setGate(BLACKOUT_CLASS, false);
   if (keepAliveTimer) {
     clearInterval(keepAliveTimer);
     keepAliveTimer = null;
@@ -460,7 +516,7 @@ export function toggleOledBlackout() {
   const overlay = document.createElement('div');
   overlay.id = BLACKOUT_ID;
   document.body.appendChild(overlay);
-  setClass(ROOT(), BLACKOUT_CLASS, true);
+  setGate(BLACKOUT_CLASS, true);
   keepAliveTimer = setInterval(() => {
     sendKeepAliveKey();
     setTimeout(sendKeepAliveKey, 250);
@@ -470,7 +526,7 @@ export function toggleOledBlackout() {
 
 // --- Own UI (notifications, overlays) ---------------------------------------
 
-function ownUiCss() {
+export function ownUiCss() {
   return [
     // Under the settings menu (2147483647) and the notifications (12000).
     `#${DIM_ID} { position: fixed; top: 0; left: 0; width: 100%; height: 100%;` +
@@ -480,7 +536,10 @@ function ownUiCss() {
     `#${BLACKOUT_ID} { position: fixed; top: 0; left: 0; width: 100%; height: 100%;` +
       ' background-color: #000; z-index: 11000; }',
     // Seek-bar markers carry an inline z-index far above the overlay.
-    `html.${BLACKOUT_CLASS} .ytaf-sponsorblock-marker { visibility: hidden !important; }`,
+    eachRule(
+      gated(BLACKOUT_CLASS, ['.ytaf-sponsorblock-marker']),
+      'visibility: hidden !important;'
+    ),
     '.ytaf-notification-container.oled-care .message { background-color: #000 !important;' +
       ' box-shadow: none !important; color: #cccccc !important; }'
   ].join('\n');
@@ -565,7 +624,10 @@ function describe(el) {
 }
 
 export function appearanceDomReport() {
-  const lines = [`html.class="${ROOT().className}"`];
+  const lines = [
+    `html.class="${ROOT().className}"`,
+    `body.class="${document.body ? document.body.className : ''}"`
+  ];
   const logos = document.querySelectorAll('ytlr-logo-entity');
   lines.push(
     `ytlr-logo-entity x${logos.length}, .lJjg6 x${document.querySelectorAll('.lJjg6').length}`
@@ -575,7 +637,7 @@ export function appearanceDomReport() {
   [
     'ytaf-logo-style',
     'ytaf-oled-style',
-    'ytaf-oled-opacity',
+    'ytaf-shelf-style',
     'ytaf-appearance-own-ui'
   ].forEach((id) => {
     const el = document.getElementById(id);
@@ -612,6 +674,125 @@ function logReport(reason) {
   }
 }
 
+// --- Static stylesheet and probes ---------------------------------------------
+//
+// staticCss() is what scripts/gen-appearance-css.mjs writes to
+// src/appearance.generated.css, which goes into adblockMain.css, the file
+// Cobalt is known to apply (see Gates). The same rules are also injected as
+// <style> elements; whichever Cobalt applies, wins.
+//
+// The probes tell, in the log, which of the ways to style a page this Cobalt
+// applies: rules in adblockMain.css, html- and body-gated; <style> elements
+// filled before or after insertion or with a text node; an inline style.
+
+const PROBE_ON = 'ytaf-probe-on';
+export function probeCss() {
+  return [
+    '.ytaf-probe-file { opacity: 0.31 !important; }',
+    `html.${PROBE_ON} .ytaf-probe-file-html { opacity: 0.32 !important; }`,
+    `body.${PROBE_ON} .ytaf-probe-file-body { opacity: 0.33 !important; }`
+  ].join('\n');
+}
+
+export function staticCss() {
+  return (
+    [
+      '/* Generated by scripts/gen-appearance-css.mjs from src/appearance.js. Do not edit. */',
+      logoCss(),
+      oledCss(),
+      shelfOpacityCss(),
+      ownUiCss(),
+      probeCss()
+    ].join('\n') + '\n'
+  );
+}
+
+function runCssProbes() {
+  if (!document.body) return;
+  const box = document.createElement('div');
+  box.style.position = 'fixed';
+  box.style.left = '-50px';
+  box.style.top = '-50px';
+  box.style.width = '10px';
+  box.style.height = '10px';
+  document.body.appendChild(box);
+  setClass(ROOT(), PROBE_ON, true);
+  setClass(document.body, PROBE_ON, true);
+  const probe = (cls) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    box.appendChild(el);
+    return el;
+  };
+  const results = [];
+  const check = (name, el, expected) => {
+    const op = computed(el, 'opacity');
+    results.push(
+      `${name}=${Math.abs(Number(op) - expected) < 0.005 ? 'yes' : `no(${op})`}`
+    );
+  };
+  const files = [
+    ['file', probe('ytaf-probe-file'), 0.31],
+    ['file-html', probe('ytaf-probe-file-html'), 0.32],
+    ['file-body', probe('ytaf-probe-file-body'), 0.33]
+  ];
+  // <style> filled before insertion (what writeStyle does).
+  const s1 = document.createElement('style');
+  s1.textContent = '.ytaf-probe-dyn1 { opacity: 0.41 !important; }';
+  (document.head || document.documentElement).appendChild(s1);
+  // <style> filled after insertion.
+  const s2 = document.createElement('style');
+  (document.head || document.documentElement).appendChild(s2);
+  s2.textContent = '.ytaf-probe-dyn2 { opacity: 0.42 !important; }';
+  // <style> with a text node.
+  const s3 = document.createElement('style');
+  s3.appendChild(
+    document.createTextNode('.ytaf-probe-dyn3 { opacity: 0.43 !important; }')
+  );
+  (document.head || document.documentElement).appendChild(s3);
+  // Gated rules in an injected <style>.
+  const s4 = document.createElement('style');
+  s4.textContent =
+    `html.${PROBE_ON} .ytaf-probe-dyn-html { opacity: 0.44 !important; }\n` +
+    `body.${PROBE_ON} .ytaf-probe-dyn-body { opacity: 0.45 !important; }`;
+  (document.head || document.documentElement).appendChild(s4);
+  // <style> in <body>.
+  const s5 = document.createElement('style');
+  s5.textContent = '.ytaf-probe-dyn5 { opacity: 0.46 !important; }';
+  document.body.appendChild(s5);
+  const inline = probe('');
+  inline.style.opacity = '0.51';
+  const dyn = [
+    ['style-before', probe('ytaf-probe-dyn1'), 0.41],
+    ['style-after', probe('ytaf-probe-dyn2'), 0.42],
+    ['style-textnode', probe('ytaf-probe-dyn3'), 0.43],
+    ['style-html', probe('ytaf-probe-dyn-html'), 0.44],
+    ['style-body', probe('ytaf-probe-dyn-body'), 0.45],
+    ['style-in-body', probe('ytaf-probe-dyn5'), 0.46],
+    ['inline', inline, 0.51]
+  ];
+  // Styles are resolved on the next frames; look after a moment.
+  setTimeout(() => {
+    files
+      .concat(dyn)
+      .forEach(([name, el, expected]) => check(name, el, expected));
+    let sheets = '?';
+    try {
+      sheets = document.styleSheets ? document.styleSheets.length : 'none';
+    } catch (err) {
+      sheets = 'n/a';
+    }
+    console.info(
+      `[ytaf appearance] css probes: ${results.join(' ')} styleSheets=${sheets}`
+    );
+    [s1, s2, s3, s4, s5, box].forEach(
+      (el) => el.parentNode && el.parentNode.removeChild(el)
+    );
+    setClass(ROOT(), PROBE_ON, false);
+    setClass(document.body, PROBE_ON, false);
+  }, 1500);
+}
+
 // --- Start ------------------------------------------------------------------
 
 let started = false;
@@ -622,6 +803,7 @@ export function initAppearance() {
 
   writeStyle('ytaf-logo-style', logoCss());
   writeStyle('ytaf-oled-style', oledCss());
+  writeStyle('ytaf-shelf-style', shelfOpacityCss());
   writeStyle('ytaf-appearance-own-ui', ownUiCss());
 
   applyLogoStyle();
@@ -634,6 +816,13 @@ export function initAppearance() {
   syncUiBrightness();
 
   setTimeout(() => logReport('start+8s'), 8000);
+  setTimeout(() => {
+    try {
+      runCssProbes();
+    } catch (err) {
+      console.warn('[ytaf appearance] css probes failed', err);
+    }
+  }, 10000);
   setTimeout(() => logReport('start+30s'), 30000);
   onConfigChange(['logoStyle', 'enableOledCareMode'], (key) =>
     setTimeout(() => logReport(`changed ${key}`), 800)
