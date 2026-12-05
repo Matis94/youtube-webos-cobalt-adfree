@@ -9,7 +9,6 @@ Ported from [foxi69/youtube-webos](https://github.com/foxi69/youtube-webos) (You
 | OLED-Care mode (true black UI) | `enableOledCareMode` | off | `applyOledMode()` + `initGlobalStyles()` (`src/ui.js`) |
 | Video shelf opacity (100/75/50/25/0 %) | `videoShelfOpacity` | 100 | `syncOledShelfOpacity()` (`src/ui.js`) |
 | UI brightness (100…40 %), never dims the video | `uiBrightness` | 100 | `syncUiBrightness()` (`src/ui.js`) |
-| RED button: OLED black overlay | `enableOledBlackOverlayKey` | on | `oled_toggle` action (`src/ui.js`) |
 
 ## App icon and title
 
@@ -52,6 +51,16 @@ webOS Cobalt 23 user agent and with the webOS browser one that foxi69 runs under
 - **z-index**: YouTube's highest on Cobalt is 1001 (a Nintendo Switch-only layer); the black overlay is at 11000, under
   the notifications (12000) and the menu.
 
+## Panels foxi69 does not name
+
+The settings beside the shrunken player, the lower part of a channel page and other panels outside foxi69's list
+are found on the page: with OLED-Care on, large opaque surfaces (at least 25 % of the screen's width and 10 % of its
+area) whose computed background is one of YouTube's dark greys (`#0f0f0f`, `#181818`, `#212121`, `#272727`,
+`#282828`) get `ytaf-oled-grey`, painted black. Opaque only, so the black covers exactly what the grey covered;
+tiles and focus highlights are below the thresholds. It runs when OLED-Care turns on, on page changes and 0.7 s
+after key presses (at most every 1.5 s). Each new kind is logged as `[ytaf appearance] oled auto: …` so it can be
+added to the fixed list.
+
 ## What changed for Cobalt
 
 - **Rules live in `adblockMain.css`**, generated from `appearance.js` into `webapp/src/appearance.generated.css`
@@ -68,12 +77,6 @@ webOS Cobalt 23 user agent and with the webOS browser one that foxi69 runs under
   preview. To keep it black all the time, turn previews off in YouTube's own settings.
 - **The settings menu** is styled inline in this project, so OLED-Care switches its background to `#000` through
   `menuColors()`. Notifications get `.oled-care`.
-- **RED is keyCode 403 only** (foxi69 also takes 166, which is `kSbKeyBrowserBack` in Starboard), with the same
-  350 ms debounce as GREEN, because Cobalt can repeat a held key without `KeyboardEvent.repeat`. With the switch off,
-  RED goes to YouTube untouched.
-- The blackout hides SponsorBlock's seek-bar markers (`visibility`), since they carry an inline z-index far above
-  any overlay. Opening the menu ends the blackout, as in foxi69. Every 30 minutes two synthetic Up presses keep
-  "Are you still watching?" away (the same synthetic-key method auto-login already uses on Cobalt).
 - Not ported: foxi69's panel themes (Fox/Blue/Red), its logo images in the settings panel, the clock, and
   Audio-Only Mode (it rewrites player responses and depends on foxi69's playback-speed state).
 
@@ -89,5 +92,4 @@ webOS Cobalt 23 user agent and with the webOS browser one that foxi69 runs under
 4. Shelf opacity 100 → 0 with OLED-Care on: the backdrop under the video rows fades out.
 5. UI brightness 60 %: the browse UI dims, the watch page and Shorts do not, and the GREEN menu and toasts stay
    bright.
-6. RED during a video: black screen, sound continues, toast readable, no SponsorBlock markers visible. RED again
-   or GREEN ends it. Holding RED toggles only once.
+6. OLED-Care on: open a video's settings (the player shrinks) and a channel's uploads: the panels turn black.

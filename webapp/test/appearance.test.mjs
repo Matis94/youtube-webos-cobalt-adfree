@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
 
 function classList() {
@@ -224,92 +223,61 @@ test('diagnostics line names what was checked', () => {
   }
 });
 
-test('RED is 403 only', () => {
-  assert.ok(appearance.isRedKey({ keyCode: 403 }));
-  assert.ok(appearance.isRedKey({ which: 403 }));
-  assert.ok(!appearance.isRedKey({ keyCode: 404 }));
-  // kSbKeyBrowserBack in Starboard: never RED under Cobalt.
-  assert.ok(!appearance.isRedKey({ keyCode: 166 }));
+test('grey panels: large and opaque YouTube greys only', () => {
+  const { isGreySurface } = appearance;
+  assert.ok(
+    isGreySurface(600, 1080, 'rgb(24, 24, 24)', 1920, 1080),
+    'settings panel'
+  );
+  assert.ok(
+    isGreySurface(1920, 400, 'rgb(15, 15, 15)', 1920, 1080),
+    'channel strip'
+  );
+  assert.ok(!isGreySurface(400, 225, 'rgb(33, 33, 33)', 1920, 1080), 'a tile');
+  assert.ok(
+    !isGreySurface(1920, 90, 'rgb(33, 33, 33)', 1920, 1080),
+    'a thin bar'
+  );
+  assert.ok(
+    !isGreySurface(1920, 1080, 'rgba(15, 15, 15, 0.8)', 1920, 1080),
+    'a translucent scrim'
+  );
+  assert.ok(
+    !isGreySurface(1920, 1080, 'rgb(0, 0, 0)', 1920, 1080),
+    'already black'
+  );
+  assert.ok(
+    !isGreySurface(1920, 1080, 'rgb(255, 255, 255)', 1920, 1080),
+    'not a grey'
+  );
 });
 
-// The real document key handler from ui.js, menu closed.
-function keyHandler(enabled = true) {
-  const toggles = [];
-  const notes = [];
-  let now = 5000;
-  let on = false;
-  const context = vm.createContext({
-    Date: { now: () => now },
-    isContainerOpen: () => false,
-    menuHasFocus: () => false,
-    getDirectionFromEvent: () => null,
-    isGreenKey: () => false,
-    isRedKey: appearance.isRedKey,
-    configRead: (key) =>
-      key === 'enableOledBlackOverlayKey' ? enabled : undefined,
-    toggleOledBlackout: () => {
-      on = !on;
-      toggles.push(on);
-      return on;
-    },
-    showNotification: (msg) => notes.push(msg),
-    text: (key) => key,
-    isSubtitleShortcut: () => false,
-    getPlaybackRateShortcut: () => 0,
-    closeContainer() {},
-    openContainer() {}
+test('grey scan marks panels inside ytlr-app while OLED-Care is on', () => {
+  const make = (w, h, bg, cls = '') => ({
+    offsetWidth: w,
+    offsetHeight: h,
+    tagName: 'DIV',
+    className: cls,
+    classList: classList(),
+    bg
   });
-  const uiSource = readFileSync(
-    new URL('../src/ui.js', import.meta.url),
-    'utf8'
-  );
-  const start = uiSource.indexOf('  const eventHandler = (evt) => {');
-  const end = uiSource.indexOf('\n  // Red, Green, Yellow, Blue', start);
-  assert.ok(start >= 0 && end > start);
-  vm.runInContext(
-    'let heldActivationControl = null; let lastRedKeyAt = 0;\n' +
-      uiSource.slice(start, end) +
-      '\nthis.handle = eventHandler;',
-    context
-  );
-  const press = (type, extra = {}) => {
-    let prevented = false;
-    const result = context.handle({
-      type,
-      keyCode: 403,
-      repeat: false,
-      preventDefault() {
-        prevented = true;
-      },
-      stopPropagation() {},
-      ...extra
-    });
-    return { result, prevented };
-  };
-  return {
-    press,
-    toggles,
-    notes,
-    advance: (ms) => {
-      now += ms;
-    }
-  };
-}
-
-test('RED toggles the blackout once per press and is swallowed', () => {
-  const h = keyHandler();
-  assert.deepEqual(h.press('keydown'), { result: false, prevented: true });
-  assert.deepEqual(h.press('keyup'), { result: false, prevented: true });
-  h.press('keydown'); // Cobalt repeat without evt.repeat, inside 350 ms
-  assert.deepEqual(h.toggles, [true]);
-  h.advance(400);
-  h.press('keydown');
-  assert.deepEqual(h.toggles, [true, false]);
-  assert.deepEqual(h.notes, ['oledBlackOverlayOn', 'oledBlackOverlayOff']);
-});
-
-test('RED passes through to YouTube when the shortcut is off', () => {
-  const h = keyHandler(false);
-  assert.deepEqual(h.press('keydown'), { result: true, prevented: false });
-  assert.deepEqual(h.toggles, []);
+  const panel = make(640, 1080, 'rgb(24, 24, 24)', 'pljBzd');
+  const tile = make(400, 225, 'rgb(33, 33, 33)', 'tile');
+  const clear = make(1920, 1080, 'rgba(0, 0, 0, 0)', 'page');
+  const app = { getElementsByTagName: () => [panel, tile, clear] };
+  const savedQS = document.querySelector;
+  document.querySelector = (sel) => (sel === 'ytlr-app' ? app : null);
+  window.getComputedStyle = (el) => ({ backgroundColor: el.bg });
+  window.innerWidth = 1920;
+  window.innerHeight = 1080;
+  const root = document.documentElement.classList;
+  root.remove('oled-theme-active');
+  assert.equal(appearance.scanGreySurfaces(), 0, 'nothing with OLED-Care off');
+  root.add('oled-theme-active');
+  assert.equal(appearance.scanGreySurfaces(), 1);
+  assert.ok(panel.classList.contains('ytaf-oled-grey'));
+  assert.ok(!tile.classList.contains('ytaf-oled-grey'));
+  assert.ok(!clear.classList.contains('ytaf-oled-grey'));
+  root.remove('oled-theme-active');
+  document.querySelector = savedQS;
 });

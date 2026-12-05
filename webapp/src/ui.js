@@ -19,11 +19,8 @@ import {
   appearanceDiagnostics,
   SHELF_OPACITY_STEPS,
   UI_BRIGHTNESS_STEPS,
-  endOledBlackout,
-  isRedKey,
   menuColors,
-  syncNotificationOled,
-  toggleOledBlackout
+  syncNotificationOled
 } from './appearance.js';
 import { onNetLogUrl } from './net-log.js';
 
@@ -43,7 +40,6 @@ export function userScriptStartUI() {
   const ARROW_KEY_CODE = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
   const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   let lastGreenKeyAt = 0;
-  let lastRedKeyAt = 0;
   let currentFocusIndex = -1;
   let menuScrollFrame = null;
   let menuOffset = 0;
@@ -482,14 +478,6 @@ export function userScriptStartUI() {
       callbackConfig('uiBrightness')
     )
   );
-  appearance.appendChild(
-    checkboxTools.add(
-      '__oled_black_overlay_key',
-      text('oledBlackOverlayKey'),
-      configRead('enableOledBlackOverlayKey'),
-      callbackConfig('enableOledBlackOverlayKey')
-    )
-  );
   uiContainer.appendChild(appearance);
 
   // Local-network log page (net-log.js)
@@ -639,8 +627,6 @@ export function userScriptStartUI() {
       document.activeElement && document.activeElement !== document.body
         ? document.activeElement
         : null;
-    // The blackout sits above the menu, which would open unseen.
-    endOledBlackout();
     suspendSpatialNavigation();
     applyVisibleContainerStyles();
     menuOffset = 0;
@@ -836,22 +822,6 @@ export function userScriptStartUI() {
       return false;
     }
 
-    if (
-      !menuOpen &&
-      isRedKey(evt) &&
-      configRead('enableOledBlackOverlayKey')
-    ) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      // Cobalt may repeat a held key without KeyboardEvent.repeat (see Green).
-      const now = Date.now();
-      if (evt.type === 'keydown' && !evt.repeat && now - lastRedKeyAt > 350) {
-        lastRedKeyAt = now;
-        const on = toggleOledBlackout();
-        showNotification(text(on ? 'oledBlackOverlayOn' : 'oledBlackOverlayOff'), 1800, 'green');
-      }
-      return false;
-    }
 
     if (
       !menuOpen &&

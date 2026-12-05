@@ -32,9 +32,6 @@ export default {
     oledCare: "Modalità OLED-Care (nero puro)",
     videoShelfOpacity: "Opacità dello sfondo delle righe (OLED-Care)",
     uiBrightness: "Luminosità dell'interfaccia (mai il video)",
-    oledBlackOverlayKey: "Tasto ROSSO: schermo nero OLED",
-    oledBlackOverlayOn: "Schermo nero OLED attivo",
-    oledBlackOverlayOff: "Schermo nero OLED disattivato",
     networkLog: "Log sulla rete locale",
     networkLogWaiting: "Pagina del log: in attesa del TV…"
   },

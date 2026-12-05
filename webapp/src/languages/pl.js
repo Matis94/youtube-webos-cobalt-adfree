@@ -17,9 +17,6 @@ export default {
     oledCare: "Tryb OLED-Care (prawdziwa czerń)",
     videoShelfOpacity: "Krycie tła półek z filmami (OLED-Care)",
     uiBrightness: "Jasność interfejsu (nie przyciemnia filmu)",
-    oledBlackOverlayKey: "CZERWONY przycisk: czarny ekran OLED",
-    oledBlackOverlayOn: "Czarny ekran OLED włączony",
-    oledBlackOverlayOff: "Czarny ekran OLED wyłączony",
     networkLog: "Log w sieci lokalnej",
     networkLogWaiting: "Strona logu: czekam na TV…"
   },

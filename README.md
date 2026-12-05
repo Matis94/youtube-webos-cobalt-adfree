@@ -24,7 +24,7 @@ The **v2.0.2 stable release** improves playback at increased speeds by removing 
 - Smooth playback speed switching, including pause/resume and seeking
 - Optional playback quality preference (Auto, highest available, or a 2160p/1440p/1080p cap)
 - Optional Shorts visibility
-- YouTube logo style (Default, Premium, Hidden) and OLED care: true-black UI, video shelf opacity, UI brightness and a black overlay on the **RED** button (ported from [foxi69/youtube-webos](https://github.com/foxi69/youtube-webos), see [docs/oled-care-logo-style.md](docs/oled-care-logo-style.md))
+- YouTube logo style (Default, Premium, Hidden) and OLED care: true-black UI, video shelf opacity, UI brightness (ported from [foxi69/youtube-webos](https://github.com/foxi69/youtube-webos), see [docs/oled-care-logo-style.md](docs/oled-care-logo-style.md))
 - Optional autostart integration
 - Native starterless Cobalt runtime without the legacy LG Cobalt starter binary
 - LG Magic Remote scroll wheel integration
@@ -33,7 +33,7 @@ The **v2.0.2 stable release** improves playback at increased speeds by removing 
 - Installable `.ipk` package
 
 The configuration screen can be opened with the **GREEN** button on the LG remote.
-While a video is playing, press **1** to decrease playback speed or **3** to increase it. Press **0** to toggle subtitles. Press **RED** to black out the screen while the sound plays (OLED care).
+While a video is playing, press **1** to decrease playback speed or **3** to increase it. Press **0** to toggle subtitles.
 
 ## Installation
 

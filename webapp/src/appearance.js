@@ -5,7 +5,6 @@
  *   - OLED-Care Mode: a true-black UI (applyOledMode / initGlobalStyles)
  *   - Video shelf opacity under OLED-Care Mode (syncOledShelfOpacity)
  *   - UI Brightness: dims YouTube's browse UI, never the video
- *   - OLED Black Overlay on the RED button (the oled_toggle action)
  *
  * Checked against the YouTube TV bundle Cobalt is served (all lazy modules,
  * fetched with a webOS Cobalt 23 user agent, 2026-12-05) and against the one
@@ -263,6 +262,7 @@ export function oledCss() {
       ]),
       'background-color: transparent !important;'
     ),
+    eachRule(oled([`.${GREY_CLASS}`]), 'background-color: #000 !important;'),
     // Last: same !important, higher specificity.
     eachRule(
       oled(OLED_KEEP_TRANSPARENT_SELECTORS),
@@ -307,6 +307,105 @@ function applyOledMode() {
   if (on) syncShelfOpacity();
   else setGate(OLED_TRANSPARENT_SHELF_CLASS, false);
   syncOledClass();
+  if (on) queueGreyScan(0);
+}
+
+// --- YouTube's other grey surfaces --------------------------------------------
+//
+// The list above covers the pages foxi69 styled. Panels it does not name
+// (the settings beside the shrunken player, the lower part of a channel
+// page...) are found on the page instead: large, opaque surfaces whose
+// computed background is one of YouTube's dark greys get GREY_CLASS, which
+// OLED-Care paints black. Opaque and large only, so the black covers exactly
+// what the grey already covered, and tiles and focus highlights are left
+// alone. Looked for when OLED-Care turns on, on page changes and shortly
+// after key presses; each new kind is logged so it can join the list.
+
+const GREY_CLASS = 'ytaf-oled-grey';
+export const YOUTUBE_GREYS = [
+  'rgb(15, 15, 15)',
+  'rgb(24, 24, 24)',
+  'rgb(33, 33, 33)',
+  'rgb(39, 39, 39)',
+  'rgb(40, 40, 40)'
+];
+const MIN_WIDTH_SHARE = 0.25;
+const MIN_AREA_SHARE = 0.1;
+const GREY_SCAN_DELAY_MS = 700;
+const GREY_SCAN_MIN_GAP_MS = 1500;
+
+export function isGreySurface(
+  width,
+  height,
+  background,
+  viewWidth,
+  viewHeight
+) {
+  if (!(width > 0 && height > 0)) return false;
+  if (width < viewWidth * MIN_WIDTH_SHARE) return false;
+  if (width * height < viewWidth * viewHeight * MIN_AREA_SHARE) return false;
+  return YOUTUBE_GREYS.indexOf(background) !== -1;
+}
+
+const loggedGreyKinds = {};
+let greyScanTimer = null;
+let lastGreyScanAt = 0;
+
+function ownClasses(el) {
+  return String(el.className || '')
+    .split(' ')
+    .filter((c) => c && c !== GREY_CLASS)
+    .join('.');
+}
+
+export function scanGreySurfaces() {
+  if (!ROOT().classList.contains(OLED_CLASS)) return 0;
+  const app = document.querySelector('ytlr-app') || document.body;
+  if (!app || !app.getElementsByTagName) return 0;
+  const vw = window.innerWidth || 1920;
+  const vh = window.innerHeight || 1080;
+  const all = app.getElementsByTagName('*');
+  let marked = 0;
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (el.classList.contains(GREY_CLASS)) continue;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (!(w >= vw * MIN_WIDTH_SHARE)) continue;
+    const bg = computed(el, 'backgroundColor');
+    if (!isGreySurface(w, h, bg, vw, vh)) continue;
+    el.classList.add(GREY_CLASS);
+    marked += 1;
+    const kind = `${String(el.tagName).toLowerCase()}.${ownClasses(el)}`;
+    if (!loggedGreyKinds[kind]) {
+      loggedGreyKinds[kind] = true;
+      console.info(`[ytaf appearance] oled auto: ${kind} ${w}x${h} ${bg}`);
+    }
+  }
+  return marked;
+}
+
+function clearGreySurfaces() {
+  const marked = document.querySelectorAll(`.${GREY_CLASS}`);
+  for (let i = 0; i < marked.length; i++)
+    marked[i].classList.remove(GREY_CLASS);
+}
+
+function queueGreyScan(delay = GREY_SCAN_DELAY_MS) {
+  if (!isOledCareEnabled() || greyScanTimer) return;
+  const wait = Math.max(
+    delay,
+    lastGreyScanAt + GREY_SCAN_MIN_GAP_MS - Date.now()
+  );
+  greyScanTimer = setTimeout(() => {
+    greyScanTimer = null;
+    lastGreyScanAt = Date.now();
+    try {
+      scanGreySurfaces();
+    } catch (err) {
+      console.warn('[ytaf appearance] grey scan failed', err);
+    }
+  }, wait);
 }
 
 // --- Previews ---------------------------------------------------------------
@@ -411,86 +510,6 @@ function syncUiBrightness() {
   dimOverlay.style.display = 'block';
 }
 
-// --- OLED Black Overlay (RED) ------------------------------------------------
-
-const BLACKOUT_ID = 'ytaf-oled-black-overlay';
-const BLACKOUT_CLASS = 'ytaf-oled-blackout';
-const KEEP_ALIVE_MS = 30 * 60 * 1000;
-let keepAliveTimer = null;
-
-export function isRedKey(evt) {
-  const code = evt.keyCode || evt.which || 0;
-  // 403 only: 166 is kSbKeyBrowserBack in Starboard (foxi69's alternate
-  // red code from webOS browser remotes would catch Back under Cobalt).
-  return code === 403;
-}
-
-export function isOledBlackoutActive() {
-  return !!document.getElementById(BLACKOUT_ID);
-}
-
-function sendKeepAliveKey() {
-  // Keeps YouTube's last-activity time fresh, so "Are you still watching?"
-  // does not pause the video under the overlay (foxi69: two Up presses).
-  const target = document.body;
-  if (!target) return;
-  ['keydown', 'keyup'].forEach((type) => {
-    let event;
-    try {
-      event = new KeyboardEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        key: 'ArrowUp',
-        code: 'ArrowUp',
-        keyCode: 38,
-        which: 38
-      });
-    } catch (err) {
-      event = document.createEvent('Event');
-      event.initEvent(type, true, true);
-    }
-    ['keyCode', 'which'].forEach((prop) => {
-      try {
-        Object.defineProperty(event, prop, {
-          configurable: true,
-          get: () => 38
-        });
-      } catch (err) {
-        /* read-only on this engine: the constructor value stands */
-      }
-    });
-    target.dispatchEvent(event);
-  });
-}
-
-/** Ends the blackout. Returns whether it was on. */
-export function endOledBlackout() {
-  const overlay = document.getElementById(BLACKOUT_ID);
-  if (!overlay) return false;
-  if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-  setGate(BLACKOUT_CLASS, false);
-  if (keepAliveTimer) {
-    clearInterval(keepAliveTimer);
-    keepAliveTimer = null;
-  }
-  return true;
-}
-
-/** Toggles the blackout. Returns true when it is now on. */
-export function toggleOledBlackout() {
-  if (endOledBlackout()) return false;
-  if (!document.body) return false;
-  const overlay = document.createElement('div');
-  overlay.id = BLACKOUT_ID;
-  document.body.appendChild(overlay);
-  setGate(BLACKOUT_CLASS, true);
-  keepAliveTimer = setInterval(() => {
-    sendKeepAliveKey();
-    setTimeout(sendKeepAliveKey, 250);
-  }, KEEP_ALIVE_MS);
-  return true;
-}
-
 // --- Own UI (notifications, overlays) ---------------------------------------
 
 export function ownUiCss() {
@@ -498,15 +517,6 @@ export function ownUiCss() {
     // Under the settings menu (2147483647) and the notifications (12000).
     `#${DIM_ID} { position: fixed; top: 0; left: 0; width: 100%; height: 100%;` +
       ' background-color: #000; pointer-events: none; z-index: 999; display: none; }',
-    // Above YouTube and SponsorBlock's popups, below the notifications, so the
-    // toasts (this feature's own) are read.
-    `#${BLACKOUT_ID} { position: fixed; top: 0; left: 0; width: 100%; height: 100%;` +
-      ' background-color: #000; z-index: 11000; }',
-    // Seek-bar markers carry an inline z-index far above the overlay.
-    eachRule(
-      gated(BLACKOUT_CLASS, ['.ytaf-sponsorblock-marker']),
-      'visibility: hidden !important;'
-    ),
     '.ytaf-notification-container.oled-care .message { background-color: #000 !important;' +
       ' box-shadow: none !important; color: #cccccc !important; }'
   ].join('\n');
@@ -618,6 +628,9 @@ export function appearanceDomReport() {
   lines.push(
     `oled targets: ${found.length ? found.join(', ') : 'none on this page'}`
   );
+  lines.push(
+    `oled auto-black panels: ${document.querySelectorAll(`.${GREY_CLASS}`).length}`
+  );
   return lines.join(' | ');
 }
 
@@ -673,7 +686,12 @@ export function initAppearance() {
   onConfigChange(['logoStyle', 'enableOledCareMode'], (key) =>
     setTimeout(() => logReport(`changed ${key}`), 800)
   );
-  watchPageType(() => logReport('page'));
+  watchPageType(() => {
+    logReport('page');
+    clearGreySurfaces();
+    queueGreyScan();
+  });
+  document.addEventListener('keydown', () => queueGreyScan(), true);
 
   onConfigChange(['logoStyle'], applyLogoStyle);
   onConfigChange(['enableOledCareMode'], applyOledMode);

@@ -17,9 +17,6 @@ export default {
     oledCare: "OLED-Care-modus (echt zwart)",
     videoShelfOpacity: "Dekking achter videorijen (OLED-Care)",
     uiBrightness: "Helderheid interface (video blijft gelijk)",
-    oledBlackOverlayKey: "RODE knop: OLED-zwart scherm",
-    oledBlackOverlayOn: "OLED-zwart scherm aan",
-    oledBlackOverlayOff: "OLED-zwart scherm uit",
     networkLog: "Logboek op het lokale netwerk",
     networkLogWaiting: "Logpagina: wachten op de tv…"
   },

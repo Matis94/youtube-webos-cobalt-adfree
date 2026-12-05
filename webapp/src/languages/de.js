@@ -32,9 +32,6 @@ export default {
     oledCare: "OLED-Care-Modus (echtes Schwarz)",
     videoShelfOpacity: "Deckkraft der Videoleisten (OLED-Care)",
     uiBrightness: "UI-Helligkeit (Video bleibt unverändert)",
-    oledBlackOverlayKey: "ROTE Taste: OLED-Schwarzbild",
-    oledBlackOverlayOn: "OLED-Schwarzbild an",
-    oledBlackOverlayOff: "OLED-Schwarzbild aus",
     networkLog: "Protokoll im lokalen Netzwerk",
     networkLogWaiting: "Protokollseite: warte auf den TV…"
   },
