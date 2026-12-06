@@ -18,7 +18,8 @@
  *     ±2.25 px at 1080p, blurred 2.25 px; Black is #222222), Outline (sharp) =
  *     Nuvio Smart TV's edge (text.c bordaNitida/contornoNitido: the glyph grown
  *     by a 2 px disk at 1080p, no blur, coverage r + 1 - distance; Black is
- *     pure #000000).
+ *     pure #000000), Outline (bold) = ytnative's 8 copies ±2.75 px at 1080p,
+ *     no blur, black at 0.92.
  *   - Outline colour: Black.
  *   - Background: YouTube's / None / Black 50% / 75% / 100%.
  *   - Opacity: 100% down to 5% in 5% steps (foxi69 Youtube-test).
@@ -107,7 +108,8 @@ export const TEXT_COLORS = {
   lightRed: '#ff6b6b'
 };
 
-export const OUTLINE_STYLES = ['default', 'soft', 'sharp'];
+export const OUTLINE_STYLES = ['default', 'soft', 'sharp', 'bold'];
+const EDGE_STYLES = ['soft', 'sharp', 'bold'];
 
 /** Outline colour: Black only, as in foxi69 Youtube-test. */
 export const OUTLINE_COLORS = {
@@ -403,6 +405,25 @@ export function softShadow(color, scale = 1) {
   return parts.join(', ');
 }
 
+/**
+ * Outline (bold), as ytnative (danzig666/ytnative draw_caption_styled): the
+ * glyph copied 8 times, ±2.75 px at 1080p (its size 44 / 16), no blur, each
+ * copy at 0.92 opacity.
+ */
+export function boldShadow(color, scale = 1) {
+  const o = 2.75 * scale;
+  const parts = [];
+  for (const dy of [-1, 0, 1]) {
+    for (const dx of [-1, 0, 1]) {
+      if (!dx && !dy) continue;
+      parts.push(`${px(dx * o)} ${px(dy * o)} ${rgba(color, 0.92)}`);
+    }
+  }
+  return parts.join(', ');
+}
+
+const SHADOWS = { soft: softShadow, sharp: sharpShadow, bold: boldShadow };
+
 /** The colour an outline is drawn in: Outline's Black is Stremio's #222222. */
 export function outlineColor(style, colorKey) {
   const hex = OUTLINE_COLORS[colorKey] || OUTLINE_COLORS.black;
@@ -421,10 +442,10 @@ export function subtitleCss() {
     if (!hex) continue;
     lines.push(`html.ytaf-subs-color-${key} ${SEGMENT} { color: ${hex} !important; }`);
   }
-  for (const style of ['soft', 'sharp']) {
+  for (const style of EDGE_STYLES) {
     for (const colorKey of Object.keys(OUTLINE_COLORS)) {
       const color = outlineColor(style, colorKey);
-      const shadow = style === 'soft' ? softShadow : sharpShadow;
+      const shadow = SHADOWS[style];
       const cls = `html.ytaf-subs-edge-${style}-${colorKey}`;
       lines.push(`${cls} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[1080])} !important; }`);
       lines.push(`html.ytaf-vp-720.ytaf-subs-edge-${style}-${colorKey} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[720])} !important; }`);
@@ -450,7 +471,7 @@ export function subtitleClasses(settings, height) {
   if (s.position === 'raised') out.push('ytaf-subs-raised');
   if (s.position === 'high') out.push('ytaf-subs-high');
   if (TEXT_COLORS[s.textColor]) out.push(`ytaf-subs-color-${s.textColor}`);
-  if (s.outline === 'soft' || s.outline === 'sharp') {
+  if (EDGE_STYLES.indexOf(s.outline) !== -1) {
     const colorKey = OUTLINE_COLORS[s.outlineColor] ? s.outlineColor : 'black';
     out.push(`ytaf-subs-edge-${s.outline}-${colorKey}`);
   }
@@ -465,7 +486,7 @@ export function subtitleClasses(settings, height) {
 export function allSubtitleClasses() {
   const out = ['ytaf-subs-raised', 'ytaf-subs-high', 'ytaf-vp-720'];
   for (const key of Object.keys(TEXT_COLORS)) if (TEXT_COLORS[key]) out.push(`ytaf-subs-color-${key}`);
-  for (const style of ['soft', 'sharp']) {
+  for (const style of EDGE_STYLES) {
     for (const colorKey of Object.keys(OUTLINE_COLORS)) out.push(`ytaf-subs-edge-${style}-${colorKey}`);
   }
   for (const key of Object.keys(BACKGROUNDS)) if (BACKGROUNDS[key]) out.push(`ytaf-subs-bg-${key}`);

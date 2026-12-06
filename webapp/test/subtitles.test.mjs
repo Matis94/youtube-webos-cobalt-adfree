@@ -10,6 +10,7 @@ import {
   sharpShadow,
   shiftCaptions,
   softShadow,
+  boldShadow,
   subtitleClasses,
   subtitleCss,
   subtitleDelayMs,
@@ -174,4 +175,14 @@ test('opacity: 100% adds nothing, 5..95% set opacity; outline colour is Black on
   assert.match(css, /html\.ytaf-subs-opacity-p5 \.ytp-caption-segment \{ opacity: 0\.05 !important; \}/);
   assert.ok(!css.includes('ytaf-subs-opacity-default'));
   assert.ok(!css.includes('ytaf-subs-edge-soft-red'));
+});
+
+test('Outline (bold): 8 unblurred copies ±2.75 px at 0.92, scaled at 720p', () => {
+  const parts = boldShadow('#000000').split(/, (?=-?[0-9.]+px )/);
+  assert.equal(parts.length, 8);
+  assert.ok(parts.includes('-2.75px -2.75px rgba(0, 0, 0, 0.92)'));
+  assert.ok(parts.includes('2.75px 0px rgba(0, 0, 0, 0.92)'));
+  assert.ok(boldShadow('#000000', 2 / 3).includes('1.83px 1.83px'));
+  assert.deepEqual(subtitleClasses({ outline: 'bold' }, 1080), ['ytaf-subs-edge-bold-black']);
+  assert.match(subtitleCss(), /html\.ytaf-vp-720\.ytaf-subs-edge-bold-black \.ytp-caption-segment \{ text-shadow: /);
 });
