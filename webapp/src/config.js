@@ -31,6 +31,7 @@ const defaultConfig = {
   subtitleOutline: 'default',
   subtitleOutlineColor: 'black',
   subtitleBackground: 'default',
+  subtitleOpacity: 'default',
   captionStyleBackup: '',
   // Console to http://<tv-ip>:8100/logyt (net-log.js, ytaf_log_server.cc)
   enableNetworkLog: true

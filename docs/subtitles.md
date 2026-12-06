@@ -6,8 +6,9 @@ The settings are under GREEN → **Subtitles**.
 | --- | --- | --- |
 | Text colour | YouTube's, White, Light grey (`#d9d9d9`), Grey (`#b3b3b3`), Dark grey (`#8c8c8c`), Yellow (`#ffde30`), Orange (`#ffa500`), Red (`#ff5050`), Light red (`#ff6b6b`) | `color` on `span.ytp-caption-segment` |
 | Outline | YouTube's, Outline, Outline (sharp) | `text-shadow` on each caption line (see below) |
-| Outline colour | Black, White, Yellow, Green, Blue, Red (Nuvio's border colours) | |
+| Outline colour | Black | |
 | Background | YouTube's, None, Black 50/75/100% | line background; None also clears the caption window |
+| Opacity | 100% … 5% in 5% steps | `opacity` on `span.ytp-caption-segment` (foxi69 Youtube-test) |
 | Subtitle position | Default, Higher (−8vh), Highest (−16vh) | caption windows lifted (foxi69) |
 | Subtitle delay | 2 s earlier … 2 s later | each event of the `json3` (`pb3`) track moved in `JSON.parse` (foxi69) |
 | Auto-translate subtitles | Off, or a language | the language pinned first in YouTube's Auto-translate list; a "(auto-translated)" track added when the video has none in it (foxi69) |

@@ -27,6 +27,7 @@ import {
   BACKGROUNDS,
   OUTLINE_COLORS,
   OUTLINE_STYLES,
+  OPACITIES,
   SUBTITLE_DELAYS,
   SUBTITLE_POSITIONS,
   SUBTITLES_AT_START,
@@ -464,10 +465,14 @@ export function userScriptStartUI() {
     Object.keys(TEXT_COLORS), (v) => text('color_' + v));
   subtitleChoice('__subtitle_outline', 'subtitleOutline', 'subtitleOutline',
     OUTLINE_STYLES, (v) => text('outline_' + v));
+  // Only Black is left; an older saved colour goes back to Black.
+  if (!OUTLINE_COLORS[configRead('subtitleOutlineColor')]) configWrite('subtitleOutlineColor', 'black');
   subtitleChoice('__subtitle_outline_color', 'subtitleOutlineColor', 'subtitleOutlineColor',
     Object.keys(OUTLINE_COLORS), (v) => text('outlineColor_' + v));
   subtitleChoice('__subtitle_background', 'subtitleBackground', 'subtitleBackground',
     Object.keys(BACKGROUNDS), (v) => text('background_' + v));
+  subtitleChoice('__subtitle_opacity', 'subtitleOpacity', 'subtitleOpacity',
+    Object.keys(OPACITIES), (v) => (v === 'default' ? '100%' : `${v.slice(1)}%`));
   subtitleChoice('__subtitle_position', 'subtitlePosition', 'subtitlePosition',
     SUBTITLE_POSITIONS, (v) => text('subtitlePosition_' + v));
   subtitleChoice('__subtitle_delay', 'subtitleDelay', 'subtitleDelay',

@@ -19,9 +19,9 @@
  *     Nuvio Smart TV's edge (text.c bordaNitida/contornoNitido: the glyph grown
  *     by a 2 px disk at 1080p, no blur, coverage r + 1 - distance; Black is
  *     pure #000000).
- *   - Outline colour: Nuvio's border colours (Black, White, Yellow, Green,
- *     Blue, Red), plus Grey and Dark grey.
+ *   - Outline colour: Black.
  *   - Background: YouTube's / None / Black 50% / 75% / 100%.
+ *   - Opacity: 100% down to 5% in 5% steps (foxi69 Youtube-test).
  *
  * Cobalt applies only rules from the stylesheet file (adblockMain.css), so
  * every look is a static rule gated by a class on <html>; the classes are set
@@ -109,17 +109,14 @@ export const TEXT_COLORS = {
 
 export const OUTLINE_STYLES = ['default', 'soft', 'sharp'];
 
-/** Nuvio's border colours (video.h video_legenda_borda_rgb). */
+/** Outline colour: Black only, as in foxi69 Youtube-test. */
 export const OUTLINE_COLORS = {
-  black: '#000000',
-  white: '#ffffff',
-  grey: '#808080',
-  darkGrey: '#404040',
-  yellow: '#ffde30',
-  green: '#40e070',
-  blue: '#4e9cff',
-  red: '#ff5050'
+  black: '#000000'
 };
+
+/** Subtitle opacity: 100% (YouTube's, adds nothing) down to 5% in 5% steps. */
+export const OPACITIES = { default: null };
+for (let pct = 95; pct >= 5; pct -= 5) OPACITIES[`p${pct}`] = pct / 100;
 
 export const BACKGROUNDS = {
   default: null,
@@ -439,6 +436,10 @@ export function subtitleCss() {
   }
   // No box behind the lines either (YouTube's window colour).
   lines.push(`html.ytaf-subs-bg-none ${WINDOW} { background-color: transparent !important; }`);
+  for (const [key, value] of Object.entries(OPACITIES)) {
+    if (!value) continue;
+    lines.push(`html.ytaf-subs-opacity-${key} ${SEGMENT} { opacity: ${value} !important; }`);
+  }
   return lines.join('\n');
 }
 
@@ -454,6 +455,7 @@ export function subtitleClasses(settings, height) {
     out.push(`ytaf-subs-edge-${s.outline}-${colorKey}`);
   }
   if (BACKGROUNDS[s.background]) out.push(`ytaf-subs-bg-${s.background}`);
+  if (OPACITIES[s.opacity]) out.push(`ytaf-subs-opacity-${s.opacity}`);
   const vp = viewportClass(height);
   if (vp) out.push(vp);
   return out;
@@ -467,5 +469,6 @@ export function allSubtitleClasses() {
     for (const colorKey of Object.keys(OUTLINE_COLORS)) out.push(`ytaf-subs-edge-${style}-${colorKey}`);
   }
   for (const key of Object.keys(BACKGROUNDS)) if (BACKGROUNDS[key]) out.push(`ytaf-subs-bg-${key}`);
+  for (const key of Object.keys(OPACITIES)) if (OPACITIES[key]) out.push(`ytaf-subs-opacity-${key}`);
   return out;
 }

@@ -1,6 +1,6 @@
 /**
  * Subtitles at run time: the <html> classes for position, colour, outline and
- * background (rules in appearance.generated.css, from subtitles-core.mjs), and
+ * background, opacity (rules in appearance.generated.css, from subtitles-core.mjs), and
  * YouTube's own caption style kept (foxi69 caption-style.js, from TizenTube).
  * Delay and translation are done in the preload's JSON.parse hook.
  */
@@ -12,7 +12,8 @@ const SETTING_KEYS = [
   'subtitleTextColor',
   'subtitleOutline',
   'subtitleOutlineColor',
-  'subtitleBackground'
+  'subtitleBackground',
+  'subtitleOpacity'
 ];
 
 export function subtitleSettings() {
@@ -21,7 +22,8 @@ export function subtitleSettings() {
     textColor: configRead('subtitleTextColor'),
     outline: configRead('subtitleOutline'),
     outlineColor: configRead('subtitleOutlineColor'),
-    background: configRead('subtitleBackground')
+    background: configRead('subtitleBackground'),
+    opacity: configRead('subtitleOpacity')
   };
 }
 

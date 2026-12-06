@@ -144,7 +144,7 @@ test('Outline is Stremio: 8 shadows 2.25 px, blurred 2.25 px, Black #222222', ()
   assert.equal(parts.length, 8);
   assert.ok(parts.includes('2.25px 2.25px 2.25px rgb(34, 34, 34)'));
   assert.equal(outlineColor('sharp', 'black'), '#000000');
-  assert.equal(outlineColor('soft', 'white'), '#ffffff');
+  assert.equal(outlineColor('soft', 'white'), '#222222'); // only Black: anything else falls back
 });
 
 test('classes follow the settings; every class has a rule', () => {
@@ -164,4 +164,14 @@ test('classes follow the settings; every class has a rule', () => {
   for (const cls of allSubtitleClasses()) assert.ok(css.includes(`.${cls}`), cls);
   assert.ok(!css.includes('var('));
   assert.match(css, /html\.ytaf-subs-color-lightGrey \.ytp-caption-segment \{ color: #d9d9d9 !important; \}/);
+});
+
+test('opacity: 100% adds nothing, 5..95% set opacity; outline colour is Black only', () => {
+  assert.deepEqual(subtitleClasses({ opacity: 'default' }, 1080), []);
+  assert.deepEqual(subtitleClasses({ opacity: 'p50' }, 1080), ['ytaf-subs-opacity-p50']);
+  assert.deepEqual(subtitleClasses({ outline: 'sharp', outlineColor: 'red' }, 1080), ['ytaf-subs-edge-sharp-black']);
+  const css = subtitleCss();
+  assert.match(css, /html\.ytaf-subs-opacity-p5 \.ytp-caption-segment \{ opacity: 0\.05 !important; \}/);
+  assert.ok(!css.includes('ytaf-subs-opacity-default'));
+  assert.ok(!css.includes('ytaf-subs-edge-soft-red'));
 });
