@@ -14,6 +14,25 @@ import {
   isSubtitleShortcut,
   toggleSubtitles
 } from './subtitle-shortcut.js';
+import {
+  LOGO_STYLES,
+  SHELF_OPACITY_STEPS,
+  UI_BRIGHTNESS_STEPS,
+  menuColors
+} from './appearance.js';
+import { OLED_BLACK_THEME_CONFIG_KEY } from './oled-black-theme-controller.mjs';
+import {
+  BACKGROUNDS,
+  OUTLINE_COLORS,
+  OUTLINE_STYLES,
+  OPACITIES,
+  SUBTITLE_DELAYS,
+  SUBTITLE_POSITIONS,
+  SUBTITLES_AT_START,
+  TEXT_COLORS,
+  TRANSLATE_LANGUAGES,
+  subtitleDelayLabel
+} from './subtitles-core.mjs';
 
 let lastTabIndex = 0;
 
@@ -38,6 +57,7 @@ export function userScriptStartUI() {
   let menuViewport = null;
   let heldDirection = null;
   let heldDirectionAt = 0;
+  let heldMoveAt = 0;
   let directionMoveFrame = null;
   let heldActivationControl = null;
 
@@ -149,10 +169,16 @@ export function userScriptStartUI() {
     });
   }
 
+  // The open tab's controls (the other pages are hidden).
+  function getFocusableItems() {
+    const scope = (pages && pages[TABS[activeTab]]) || uiContainer;
+    return Array.from(scope.querySelectorAll('[tabindex]')).filter(
+      (item) => item.tabIndex > 0
+    );
+  }
+
   function moveFocus(dir) {
-    const focusableItems = Array.from(
-      uiContainer.querySelectorAll('[tabindex]')
-    ).filter((item) => item.tabIndex > 0);
+    const focusableItems = getFocusableItems();
 
     if (focusableItems.length === 0) {
       return;
@@ -196,9 +222,7 @@ export function userScriptStartUI() {
         uiContainer.contains(focusAfterEvent) &&
         focusAfterEvent.tabIndex > 0
       ) {
-        const focusableItems = Array.from(
-          uiContainer.querySelectorAll('[tabindex]')
-        ).filter((item) => item.tabIndex > 0);
+        const focusableItems = getFocusableItems();
         currentFocusIndex = focusableItems.indexOf(focusAfterEvent);
         lastTabIndex = focusAfterEvent.tabIndex;
         queueMenuItemScroll(focusAfterEvent);
@@ -226,6 +250,8 @@ export function userScriptStartUI() {
         focusedElement.tabIndex > 0
       ) {
         lastTabIndex = focusedElement.tabIndex;
+        tabFocus[activeTab] = focusedElement.tabIndex;
+        updateCounter(focusedElement);
         queueMenuItemScroll(focusedElement);
       }
     },
@@ -246,14 +272,63 @@ export function userScriptStartUI() {
     };
   };
 
+  // Tabs on the left, with one page of options visible at a time.
+  const TABS = ['general', 'appearance', 'subtitles', 'sponsorblock'];
+  const TAB_LABELS = {
+    general: 'tabGeneral',
+    appearance: 'tabAppearance',
+    subtitles: 'tabSubtitles',
+    sponsorblock: 'tabSponsorBlock'
+  };
+  const pages = {};
+  const tabElements = [];
+  const tabFocus = {};
+  let activeTab = 0;
+
   const divTitle = document.createElement('div');
   divTitle.classList.add('center');
+  const titleRow = document.createElement('div');
+  titleRow.classList.add('ytaf-title-row');
   const title = document.createElement('h1');
   title.textContent = text('title');
-  divTitle.appendChild(title);
+  const counter = document.createElement('div');
+  counter.classList.add('ytaf-counter');
+  titleRow.appendChild(title);
+  titleRow.appendChild(counter);
+  divTitle.appendChild(titleRow);
+  const hint = document.createElement('div');
+  hint.classList.add('small');
+  hint.classList.add('ytaf-hint');
+  hint.textContent = text('menuHint');
+  divTitle.appendChild(hint);
   uiContainer.appendChild(divTitle);
 
-  uiContainer.appendChild(
+  const tabsColumn = document.createElement('div');
+  tabsColumn.classList.add('ytaf-tabs');
+  TABS.forEach((name, index) => {
+    const page = document.createElement('div');
+    page.classList.add('ytaf-page');
+    page.style.display = index === 0 ? 'block' : 'none';
+    pages[name] = page;
+
+    const tab = document.createElement('div');
+    tab.classList.add('ytaf-tab');
+    if (index === 0) tab.classList.add('ytaf-tab-active');
+    tab.textContent = text(TAB_LABELS[name]);
+    tabElements.push(tab);
+    tabsColumn.appendChild(tab);
+  });
+
+  const addHint = (page, key) => {
+    const note = document.createElement('div');
+    note.classList.add('small');
+    note.classList.add('ytaf-note');
+    note.textContent = text(key);
+    page.appendChild(note);
+  };
+
+  // General
+  pages.general.appendChild(
     checkboxTools.add(
       '__adblock',
       text('adblock'),
@@ -261,7 +336,7 @@ export function userScriptStartUI() {
       callbackConfig('enableAdBlock')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     choiceTools.add(
       '__startup_page',
       text('startupPage'),
@@ -275,7 +350,7 @@ export function userScriptStartUI() {
       callbackConfig('startupPage')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     choiceTools.add(
       '__quality_preference',
       text('qualityPreference'),
@@ -290,7 +365,7 @@ export function userScriptStartUI() {
       callbackConfig('qualityPreference')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__auto_login',
       text('autoLogin'),
@@ -298,7 +373,7 @@ export function userScriptStartUI() {
       callbackConfig('enableAutoLogin')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__return_youtube_dislike',
       text('ryd'),
@@ -306,7 +381,7 @@ export function userScriptStartUI() {
       callbackConfig('enableReturnYouTubeDislike')
     )
   );
-  uiContainer.appendChild(
+  pages.general.appendChild(
     checkboxTools.add(
       '__shorts',
       text('shorts'),
@@ -314,15 +389,86 @@ export function userScriptStartUI() {
       callbackConfig('enableShorts')
     )
   );
-  uiContainer.appendChild(
-    checkboxTools.add(
-      '__oled_black_theme',
-      text('oledBlackTheme'),
-      configRead('oledBlackTheme'),
-      callbackConfig('oledBlackTheme')
+
+  // Appearance (appearance.js, ported from foxi69/youtube-webos)
+  pages.appearance.appendChild(
+    choiceTools.add(
+      '__logo_style',
+      text('logoStyle'),
+      configRead('logoStyle'),
+      LOGO_STYLES.map((value) => ({
+        value,
+        label: text('logoStyle_' + value)
+      })),
+      callbackConfig('logoStyle')
     )
   );
-  uiContainer.appendChild(
+  pages.appearance.appendChild(
+    checkboxTools.add(
+      '__oled_care',
+      text('oledCare'),
+      configRead(OLED_BLACK_THEME_CONFIG_KEY),
+      (newState) => {
+        configWrite(OLED_BLACK_THEME_CONFIG_KEY, newState);
+        if (isContainerOpen()) applyVisibleContainerStyles();
+      }
+    )
+  );
+  pages.appearance.appendChild(
+    choiceTools.add(
+      '__video_shelf_opacity',
+      text('videoShelfOpacity'),
+      Number(configRead('videoShelfOpacity')),
+      SHELF_OPACITY_STEPS.map((value) => ({ value, label: `${value}%` })),
+      callbackConfig('videoShelfOpacity')
+    )
+  );
+  pages.appearance.appendChild(
+    choiceTools.add(
+      '__ui_brightness',
+      text('uiBrightness'),
+      Number(configRead('uiBrightness')),
+      UI_BRIGHTNESS_STEPS.map((value) => ({ value, label: `${value}%` })),
+      callbackConfig('uiBrightness')
+    )
+  );
+
+  // Subtitles (subtitles.js / subtitles-core.mjs: foxi69 + Nuvio's outline)
+  const subtitleChoice = (id, key, configKey, values, label) =>
+    pages.subtitles.appendChild(
+      choiceTools.add(
+        id,
+        text(key),
+        configRead(configKey),
+        values.map((value) => ({ value, label: label(value) })),
+        callbackConfig(configKey)
+      )
+    );
+  subtitleChoice('__subtitle_text_color', 'subtitleTextColor', 'subtitleTextColor',
+    Object.keys(TEXT_COLORS), (v) => text('color_' + v));
+  subtitleChoice('__subtitle_outline', 'subtitleOutline', 'subtitleOutline',
+    OUTLINE_STYLES, (v) => text('outline_' + v));
+  // Only Black is left; an older saved colour goes back to Black.
+  if (!OUTLINE_COLORS[configRead('subtitleOutlineColor')]) configWrite('subtitleOutlineColor', 'black');
+  subtitleChoice('__subtitle_outline_color', 'subtitleOutlineColor', 'subtitleOutlineColor',
+    Object.keys(OUTLINE_COLORS), (v) => text('outlineColor_' + v));
+  subtitleChoice('__subtitle_background', 'subtitleBackground', 'subtitleBackground',
+    Object.keys(BACKGROUNDS), (v) => text('background_' + v));
+  subtitleChoice('__subtitle_opacity', 'subtitleOpacity', 'subtitleOpacity',
+    Object.keys(OPACITIES), (v) => (v === 'default' ? '100%' : `${v.slice(1)}%`));
+  subtitleChoice('__subtitle_position', 'subtitlePosition', 'subtitlePosition',
+    SUBTITLE_POSITIONS, (v) => text('subtitlePosition_' + v));
+  subtitleChoice('__subtitle_delay', 'subtitleDelay', 'subtitleDelay',
+    SUBTITLE_DELAYS, (v) =>
+      subtitleDelayLabel(v, text('delayEarlier'), text('delayLater'), text('delayOff')));
+  subtitleChoice('__subtitle_translate', 'subtitleTranslate', 'subtitleTranslateLang',
+    Object.keys(TRANSLATE_LANGUAGES), (v) => (v === 'off' ? text('translateOff') : TRANSLATE_LANGUAGES[v]));
+  subtitleChoice('__subtitles_at_start', 'subtitlesAtStart', 'subtitlesAtStart',
+    SUBTITLES_AT_START, (v) => text('subtitlesAtStart_' + v));
+  addHint(pages.subtitles, 'subtitlesHint');
+
+  // SponsorBlock
+  pages.sponsorblock.appendChild(
     checkboxTools.add(
       '__sponsorblock',
       text('sponsorblock'),
@@ -330,99 +476,36 @@ export function userScriptStartUI() {
       callbackConfig('enableSponsorBlock')
     )
   );
-
   const sponsorBlock = document.createElement('div');
   sponsorBlock.classList.add('blockquote');
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_sponsor',
-      text('sponsor'),
-      configRead('enableSponsorBlockSponsor'),
-      callbackConfig('enableSponsorBlockSponsor'),
-      { color: sponsorBlockCategoryColors.sponsor }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_intro',
-      text('intro'),
-      configRead('enableSponsorBlockIntro'),
-      callbackConfig('enableSponsorBlockIntro'),
-      { color: sponsorBlockCategoryColors.intro }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_outro',
-      text('outro'),
-      configRead('enableSponsorBlockOutro'),
-      callbackConfig('enableSponsorBlockOutro'),
-      { color: sponsorBlockCategoryColors.outro }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_interaction',
-      text('interaction'),
-      configRead('enableSponsorBlockInteraction'),
-      callbackConfig('enableSponsorBlockInteraction'),
-      { color: sponsorBlockCategoryColors.interaction }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_selfpromo',
-      text('selfpromo'),
-      configRead('enableSponsorBlockSelfPromo'),
-      callbackConfig('enableSponsorBlockSelfPromo'),
-      { color: sponsorBlockCategoryColors.selfpromo }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_music_offtopic',
-      text('musicOfftopic'),
-      configRead('enableSponsorBlockMusicOfftopic'),
-      callbackConfig('enableSponsorBlockMusicOfftopic'),
-      { color: sponsorBlockCategoryColors.music_offtopic }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_preview',
-      text('preview'),
-      configRead('enableSponsorBlockPreview'),
-      callbackConfig('enableSponsorBlockPreview'),
-      { color: sponsorBlockCategoryColors.preview }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_filler',
-      text('filler'),
-      configRead('enableSponsorBlockFiller'),
-      callbackConfig('enableSponsorBlockFiller'),
-      { color: sponsorBlockCategoryColors.filler }
-    )
-  );
-  sponsorBlock.appendChild(
-    checkboxTools.add(
-      '__sponsorblock_hook',
-      text('hook'),
-      configRead('enableSponsorBlockHook'),
-      callbackConfig('enableSponsorBlockHook'),
-      { color: sponsorBlockCategoryColors.hook }
-    )
-  );
-  uiContainer.appendChild(sponsorBlock);
+  [
+    ['__sponsorblock_sponsor', 'sponsor', 'enableSponsorBlockSponsor', 'sponsor'],
+    ['__sponsorblock_intro', 'intro', 'enableSponsorBlockIntro', 'intro'],
+    ['__sponsorblock_outro', 'outro', 'enableSponsorBlockOutro', 'outro'],
+    ['__sponsorblock_interaction', 'interaction', 'enableSponsorBlockInteraction', 'interaction'],
+    ['__sponsorblock_selfpromo', 'selfpromo', 'enableSponsorBlockSelfPromo', 'selfpromo'],
+    ['__sponsorblock_music_offtopic', 'musicOfftopic', 'enableSponsorBlockMusicOfftopic', 'music_offtopic'],
+    ['__sponsorblock_preview', 'preview', 'enableSponsorBlockPreview', 'preview'],
+    ['__sponsorblock_filler', 'filler', 'enableSponsorBlockFiller', 'filler'],
+    ['__sponsorblock_hook', 'hook', 'enableSponsorBlockHook', 'hook']
+  ].forEach(([id, key, configKey, color]) => {
+    sponsorBlock.appendChild(
+      checkboxTools.add(
+        id,
+        text(key),
+        configRead(configKey),
+        callbackConfig(configKey),
+        { color: sponsorBlockCategoryColors[color] }
+      )
+    );
+  });
+  pages.sponsorblock.appendChild(sponsorBlock);
 
   menuContent = document.createElement('div');
   menuContent.classList.add('ytaf-ui-content');
   menuContent.style.position = 'relative';
   menuContent.style.top = '0';
-  while (uiContainer.children.length > 1) {
-    menuContent.appendChild(uiContainer.children[1]);
-  }
+  TABS.forEach((name) => menuContent.appendChild(pages[name]));
   menuViewport = document.createElement('div');
   menuViewport.classList.add('ytaf-ui-viewport');
   menuViewport.style.position = 'relative';
@@ -431,7 +514,241 @@ export function userScriptStartUI() {
   menuViewport.style.paddingLeft = '4px';
   menuViewport.style.paddingRight = '4px';
   menuViewport.appendChild(menuContent);
-  uiContainer.appendChild(menuViewport);
+
+  const menuBody = document.createElement('div');
+  menuBody.classList.add('ytaf-ui-body');
+  menuBody.appendChild(tabsColumn);
+  menuBody.appendChild(menuViewport);
+  uiContainer.appendChild(menuBody);
+
+  function updateCounter(item) {
+    const items = getFocusableItems();
+    const index = items.indexOf(item);
+    counter.textContent =
+      text(TAB_LABELS[TABS[activeTab]]) +
+      (index >= 0 ? ` · ${index + 1}/${items.length}` : '');
+  }
+
+  function showTab(index) {
+    activeTab = (index + TABS.length) % TABS.length;
+    TABS.forEach((name, i) => {
+      pages[name].style.display = i === activeTab ? 'block' : 'none';
+      if (i === activeTab) tabElements[i].classList.add('ytaf-tab-active');
+      else tabElements[i].classList.remove('ytaf-tab-active');
+    });
+    menuOffset = 0;
+    menuContent.style.top = '0';
+    currentFocusIndex = -1;
+  }
+
+  // --- Remote navigation ------------------------------------------------------
+  // Three zones: 'content' (the page's rows), 'tabs' (the column on the left)
+  // and 'picker' (the list a choice opens). Content: Up/Down rows, Left to the
+  // tabs, OK toggles a switch or opens a choice's list (Right too). Tabs:
+  // Up/Down change the page, Right or OK go into it. Picker: Up/Down (held:
+  // fast), OK picks, Back or Left closes it unchanged.
+  let menuZone = 'content';
+  let picker = null;
+  const PICKER_ROW = 50;
+
+  function setZone(zone) {
+    menuZone = zone;
+    tabElements.forEach((tab, i) => {
+      if (zone === 'tabs' && i === activeTab) tab.classList.add('ytaf-tab-focus');
+      else tab.classList.remove('ytaf-tab-focus');
+    });
+    if (zone === 'tabs') {
+      counter.textContent = text(TAB_LABELS[TABS[activeTab]]);
+    }
+  }
+
+  function enterTabs() {
+    const focused = document.activeElement;
+    if (focused && pages[TABS[activeTab]].contains(focused)) {
+      tabFocus[activeTab] = focused.tabIndex;
+      if (typeof focused.blur === 'function') focused.blur();
+    }
+    uiContainer.focus();
+    setZone('tabs');
+  }
+
+  function enterContent() {
+    setZone('content');
+    focusMenuItem(tabFocus[activeTab] || 0);
+  }
+
+  function pickerScroll() {
+    if (!picker) return;
+    const visible = Math.max(1, Math.floor(picker.viewport.clientHeight / PICKER_ROW));
+    if (picker.index < picker.offset) picker.offset = picker.index;
+    if (picker.index >= picker.offset + visible) picker.offset = picker.index - visible + 1;
+    picker.offset = Math.max(0, Math.min(picker.offset, picker.rows.length - visible));
+    picker.list.style.top = `${-picker.offset * PICKER_ROW}px`;
+    picker.rows.forEach((row, i) => {
+      if (i === picker.index) row.classList.add('ytaf-picker-hl');
+      else row.classList.remove('ytaf-picker-hl');
+    });
+    picker.count.textContent = `${picker.index + 1}/${picker.rows.length}`;
+  }
+
+  function openPicker(name) {
+    const control = document.getElementById(name);
+    const state = choiceTools.get(name);
+    if (!control || !state || !state.options.length) return;
+    closePicker();
+    const wrapper = control.parentElement;
+    const label = wrapper && wrapper.querySelector('.desc');
+
+    const box = document.createElement('div');
+    box.classList.add('ytaf-picker');
+    const head = document.createElement('div');
+    head.classList.add('ytaf-picker-head');
+    const headTitle = document.createElement('div');
+    headTitle.classList.add('ytaf-picker-title');
+    headTitle.textContent = label ? label.textContent : '';
+    const count = document.createElement('div');
+    count.classList.add('ytaf-picker-count');
+    head.appendChild(headTitle);
+    head.appendChild(count);
+    box.appendChild(head);
+
+    const viewport = document.createElement('div');
+    viewport.classList.add('ytaf-picker-viewport');
+    viewport.style.position = 'relative';
+    viewport.style.overflow = 'hidden';
+    const list = document.createElement('div');
+    list.style.position = 'relative';
+    list.style.top = '0';
+    const rows = state.options.map((option, index) => {
+      const row = document.createElement('div');
+      row.classList.add('ytaf-picker-row');
+      if (option.value === state.value) row.classList.add('ytaf-picker-current');
+      row.style.height = `${PICKER_ROW}px`;
+      row.style.lineHeight = `${PICKER_ROW}px`;
+      row.textContent = option.label;
+      row.addEventListener('click', () => {
+        if (!picker || picker.box !== box) return;
+        picker.index = index;
+        pickerChoose();
+      });
+      list.appendChild(row);
+      return row;
+    });
+    viewport.appendChild(list);
+    box.appendChild(viewport);
+
+    // Over the page column, as tall as the list needs (up to the page).
+    const containerRect = uiContainer.getBoundingClientRect();
+    const pageRect = menuViewport.getBoundingClientRect();
+    const headHeight = 64;
+    const listHeight = Math.min(
+      rows.length * PICKER_ROW,
+      Math.max(PICKER_ROW * 3, Math.floor((pageRect.height - headHeight - 24) / PICKER_ROW) * PICKER_ROW)
+    );
+    viewport.style.height = `${listHeight}px`;
+    Object.assign(box.style, {
+      position: 'absolute',
+      left: `${Math.round(pageRect.left - containerRect.left + pageRect.width * 0.18)}px`,
+      top: `${Math.round(pageRect.top - containerRect.top)}px`,
+      width: `${Math.round(pageRect.width * 0.64)}px`,
+      zIndex: '5',
+      background: menuColors().picker
+    });
+    uiContainer.appendChild(box);
+
+    const current = state.options.findIndex((option) => option.value === state.value);
+    picker = { name, box, viewport, list, rows, count, options: state.options, index: Math.max(0, current), offset: 0 };
+    setZone('picker');
+    pickerScroll();
+  }
+
+  function closePicker() {
+    if (!picker) return;
+    if (picker.box.parentNode) picker.box.parentNode.removeChild(picker.box);
+    const name = picker.name;
+    picker = null;
+    if (menuZone === 'picker') setZone('content');
+    const control = document.getElementById(name);
+    if (control && isContainerOpen()) {
+      control.focus();
+      updateCounter(control);
+    }
+  }
+
+  function pickerChoose() {
+    if (!picker) return;
+    const option = picker.options[picker.index];
+    const name = picker.name;
+    closePicker();
+    if (option) choiceTools.set(name, option.value);
+  }
+
+  choiceTools.setOpener((name) => {
+    if (isContainerOpen()) openPicker(name);
+  });
+
+  /** A direction key while the menu is open (after the repeat filter). */
+  function menuDirection(direction) {
+    if (menuZone === 'picker' && picker) {
+      if (direction === 'up' || direction === 'down') {
+        const step = direction === 'down' ? 1 : -1;
+        picker.index = (picker.index + step + picker.rows.length) % picker.rows.length;
+        pickerScroll();
+      } else if (direction === 'left') {
+        closePicker();
+      }
+      return;
+    }
+    if (menuZone === 'tabs') {
+      if (direction === 'up' || direction === 'down') {
+        showTab(activeTab + (direction === 'down' ? 1 : -1));
+        setZone('tabs');
+      } else if (direction === 'right') {
+        enterContent();
+      }
+      return;
+    }
+    if (direction === 'left') {
+      enterTabs();
+    } else if (direction === 'right') {
+      const focused = document.activeElement;
+      if (focused && focused.dataset && focused.dataset.ytafControl === 'choice') {
+        openPicker(focused.id);
+      }
+    } else {
+      queueDirectionMove(direction);
+    }
+  }
+
+  /** OK in the tabs or the picker; false: the content row handles it. */
+  function menuActivate() {
+    if (menuZone === 'picker' && picker) {
+      pickerChoose();
+      return true;
+    }
+    if (menuZone === 'tabs') {
+      enterContent();
+      return true;
+    }
+    return false;
+  }
+
+  /** Back closes the picker first, or closes the menu if no list is open. */
+  function menuBack() {
+    if (menuZone === 'picker' && picker) {
+      closePicker();
+      return true;
+    }
+    return false;
+  }
+
+  tabElements.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      closePicker();
+      showTab(i);
+      enterContent();
+    });
+  });
 
   (document.body || document.documentElement).appendChild(uiContainer);
 
@@ -467,6 +784,9 @@ export function userScriptStartUI() {
   }
 
   function applyVisibleContainerStyles() {
+    const colors = menuColors();
+    if (colors.oled) uiContainer.classList.add('ytaf-menu-oled');
+    else uiContainer.classList.remove('ytaf-menu-oled');
     Object.assign(uiContainer.style, {
       position: 'fixed',
       display: 'block',
@@ -476,37 +796,54 @@ export function userScriptStartUI() {
       top: '64px',
       right: 'auto',
       bottom: 'auto',
-      width: '720px',
-      maxWidth: '80vw',
-      height: '80vh',
-      maxHeight: '80vh',
+      width: '1080px',
+      maxWidth: '90vw',
+      height: '82vh',
+      maxHeight: '82vh',
       boxSizing: 'border-box',
       overflow: 'hidden',
       zIndex: '2147483647',
       pointerEvents: 'auto',
-      background: '#05080c',
+      background: colors.background,
       color: '#ffffff',
-      border: '6px solid #37ff77',
-      borderRadius: '12px',
-      padding: '24px',
+      border: colors.border,
+      borderRadius: '14px',
+      padding: '24px 28px',
       fontSize: '22px',
       lineHeight: '1.25',
       transform: 'none',
       animation: 'none',
-      boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)'
+      boxShadow: colors.shadow
     });
+    divTitle.style.background = 'transparent';
+    divTitle.style.boxShadow = 'none';
 
-    const viewportHeight = Math.max(
+    const bodyHeight = Math.max(
       0,
-      uiContainer.clientHeight - 48 - divTitle.offsetHeight - 12
+      uiContainer.clientHeight - 48 - divTitle.offsetHeight - 16
     );
-    menuViewport.style.height = `${viewportHeight}px`;
+    Object.assign(menuBody.style, {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      height: `${bodyHeight}px`
+    });
+    Object.assign(tabsColumn.style, {
+      flex: '0 0 240px',
+      width: '240px',
+      height: `${bodyHeight}px`,
+      boxSizing: 'border-box',
+      background: colors.tabs,
+      borderRadius: '10px',
+      marginRight: '20px',
+      padding: '8px'
+    });
+    menuViewport.style.flex = '1 1 auto';
+    menuViewport.style.height = `${bodyHeight}px`;
   }
 
   function focusMenuItem(preferredTabIndex = lastTabIndex) {
-    const focusableItems = Array.from(
-      uiContainer.querySelectorAll('[tabindex]')
-    ).filter((item) => item.tabIndex > 0);
+    const focusableItems = getFocusableItems();
 
     let target = null;
     if (preferredTabIndex > 0) {
@@ -543,8 +880,11 @@ export function userScriptStartUI() {
     menuContent.style.top = '0';
     uiContainer.scrollTop = 0;
 
+    showTab(activeTab);
+    setZone('content');
+
     setTimeout(() => {
-      focusMenuItem(1);
+      focusMenuItem(tabFocus[activeTab] || 0);
     }, 0);
   }
 
@@ -557,6 +897,10 @@ export function userScriptStartUI() {
 
   function captureMenuFocus() {
     if (!isContainerOpen() || menuHasFocus()) {
+      return;
+    }
+    if (menuZone === 'tabs') {
+      uiContainer.focus();
       return;
     }
     focusMenuItem();
@@ -600,6 +944,8 @@ export function userScriptStartUI() {
     uiContainer.style.visibility = 'hidden';
     uiContainer.style.pointerEvents = 'none';
     heldDirection = null;
+    closePicker();
+    setZone('content');
     const menuFocus = document.activeElement;
     if (menuFocus && uiContainer.contains(menuFocus) && typeof menuFocus.blur === 'function') {
       menuFocus.blur();
@@ -675,15 +1021,21 @@ export function userScriptStartUI() {
         evt.preventDefault();
         evt.stopPropagation();
         const now = Date.now();
-        if (
-          evt.repeat ||
-          (heldDirection === direction && now - heldDirectionAt < 400)
-        ) {
+        if (heldDirection === direction) {
+          // Held (repeats, with or without the repeat flag): Up/Down move on
+          // after 400 ms, every 110 ms; Left/Right once per press.
+          const vertical = direction === 'up' || direction === 'down';
+          if (!vertical || now - heldDirectionAt < 400 || now - heldMoveAt < 110) {
+            return false;
+          }
+        } else if (evt.repeat) {
           return false;
+        } else {
+          heldDirection = direction;
+          heldDirectionAt = now;
         }
-        heldDirection = direction;
-        heldDirectionAt = now;
-        queueDirectionMove(direction);
+        heldMoveAt = now;
+        menuDirection(direction);
         return false;
       }
 
@@ -691,6 +1043,10 @@ export function userScriptStartUI() {
         evt.preventDefault();
         evt.stopPropagation();
         if (evt.repeat) return false;
+        if (menuActivate()) {
+          heldActivationControl = document.activeElement || uiContainer;
+          return false;
+        }
         const focusedElement = document.querySelector(':focus');
         if (focusedElement && focusedElement.id) {
           heldActivationControl = focusedElement;
@@ -700,7 +1056,7 @@ export function userScriptStartUI() {
             wrapper.dataset.ytafIgnoreClickUntil = String(Date.now() + 1000);
           }
           if (focusedElement.dataset.ytafControl === 'choice') {
-            choiceTools.cycle(focusedElement.id);
+            openPicker(focusedElement.id);
           } else {
             checkboxTools.toggleCheck(focusedElement.id);
           }
@@ -711,7 +1067,7 @@ export function userScriptStartUI() {
       if (evt.key === 'Escape' || evt.keyCode === 27 || evt.keyCode === 461 || evt.keyCode === 8) {
         evt.preventDefault();
         evt.stopPropagation();
-        closeContainer();
+        if (!menuBack()) closeContainer();
         return false;
       }
     }
@@ -731,6 +1087,7 @@ export function userScriptStartUI() {
       }
       return false;
     }
+
 
     if (
       !menuOpen &&

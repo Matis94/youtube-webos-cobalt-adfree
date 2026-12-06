@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { applySubtitleResponse } from '../src/subtitles-core.mjs';
 import test from 'node:test';
 import * as filters from '../src/shorts-response-filter.mjs';
 import * as adFilters from '../src/ad-response-filter.mjs';
@@ -11,6 +12,8 @@ const source = readFileSync(new URL('../src/adblock-preload.js', import.meta.url
 test('class constructor call site discovers J without invoking the constructor', () => {
   let enabled = true;
   const context = vm.createContext({
+    applySubtitleResponse,
+    autoTranslatedLabel: () => 'auto-translated',
     ...filters,
     ...adFilters,
     stripSponsoredQrCodePopups,
@@ -49,6 +52,8 @@ for (const failInCaller of [true, false]) {
   test(`guide failure reports target exception even when caller would throw: ${failInCaller}`, () => {
     const logs = [];
     const context = vm.createContext({
+    applySubtitleResponse,
+    autoTranslatedLabel: () => 'auto-translated',
       ...filters,
       ...adFilters,
       stripSponsoredQrCodePopups,

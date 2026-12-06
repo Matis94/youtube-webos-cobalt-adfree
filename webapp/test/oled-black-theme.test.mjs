@@ -206,7 +206,7 @@ test('oled-black-theme.css scopes every selector under html.ytaf-oled-black and 
     .map((chunk) => chunk.trim())
     .filter(Boolean);
 
-  assert.ok(ruleBlocks.length >= 6, 'expected multiple themed rule blocks');
+  assert.ok(ruleBlocks.length >= 5, 'expected multiple themed rule blocks');
 
   for (const block of ruleBlocks) {
     const [selectorPart, bodyPart] = block.split('{');
@@ -365,19 +365,14 @@ test('controller toggles ytaf-oled-preview-playing only while a preview video pl
 
 test('UI menu, entrypoint, and all language files wire oledBlackTheme setting', () => {
   const uiSource = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  const enSource = readFileSync(
-    new URL('../src/languages/en.js', import.meta.url),
-    'utf8'
-  );
   const mainSource = readFileSync(
     new URL('../src/adblock-main.js', import.meta.url),
     'utf8'
   );
 
-  assert.match(uiSource, /'__oled_black_theme'/);
-  assert.match(uiSource, /configRead\('oledBlackTheme'\)/);
-  assert.match(uiSource, /callbackConfig\('oledBlackTheme'\)/);
-  assert.match(enSource, /oledBlackTheme:\s*'Pure black OLED menus'/);
+  assert.match(uiSource, /'__oled_care'/);
+  assert.match(uiSource, /configRead\(OLED_BLACK_THEME_CONFIG_KEY\)/);
+  assert.match(uiSource, /configWrite\(OLED_BLACK_THEME_CONFIG_KEY, newState\)/);
   assert.match(mainSource, /userScriptStartOledBlackTheme\(\)/);
 
   for (const locale of ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt']) {
@@ -387,8 +382,8 @@ test('UI menu, entrypoint, and all language files wire oledBlackTheme setting', 
     );
     assert.match(
       localeSource,
-      /oledBlackTheme:\s*'[^']+'/,
-      `missing oledBlackTheme translation for locale: ${locale}`
+      /oledCare:\s*"[^"]+"/,
+      `missing oledCare translation for locale: ${locale}`
     );
   }
 });

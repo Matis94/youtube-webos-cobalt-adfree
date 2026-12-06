@@ -26,6 +26,7 @@
   -webkit-backdrop-filter: blur(14px);
 }
 
+.ytaf-ui-container:focus,
 .ytaf-ui-container :focus {
   outline: 0;
 }
@@ -36,9 +37,7 @@
   text-align: left;
   margin-bottom: 12px;
   padding-bottom: 12px;
-  background: #05080c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 0 #05080c;
 }
 
 .ytaf-ui-container div.small {
@@ -59,7 +58,46 @@
   margin: 8px 0 0;
   padding: 8px 0 0 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.09);
-  border-left: 2px solid rgba(68, 204, 102, 0.58);
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Title row and settings tabs */
+.ytaf-ui-container .ytaf-title-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ytaf-ui-container .ytaf-counter {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.7rem;
+}
+
+.ytaf-ui-container div.small.ytaf-hint {
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.ytaf-ui-container .ytaf-tab {
+  margin: 2px 0;
+  padding: 12px 14px;
+  border-left: 4px solid transparent;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
+.ytaf-ui-container .ytaf-tab.ytaf-tab-active {
+  background: rgba(255, 255, 255, 0.1);
+  border-left-color: #ffffff;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ytaf-ui-container.ytaf-menu-oled .ytaf-tab.ytaf-tab-active {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 @keyframes ytaf-menu-in {
@@ -112,4 +150,64 @@
 .ytaf-notification-container .message-hidden {
   opacity: 0;
   transform: translateY(8px);
+}
+
+/* Tabs column focused (Left from the page) */
+.ytaf-ui-container .ytaf-tab.ytaf-tab-focus,
+.ytaf-ui-container.ytaf-menu-oled .ytaf-tab.ytaf-tab-focus {
+  background: rgba(255, 255, 255, 0.24);
+  border-left-color: #ffffff;
+  color: #ffffff;
+}
+
+/* The list a choice opens */
+.ytaf-ui-container .ytaf-picker {
+  box-sizing: border-box;
+  padding: 10px 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
+}
+
+.ytaf-ui-container .ytaf-picker-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ytaf-ui-container .ytaf-picker-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ytaf-ui-container .ytaf-picker-count {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.7rem;
+}
+
+.ytaf-ui-container .ytaf-picker-row {
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-left: 4px solid transparent;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.88rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ytaf-ui-container .ytaf-picker-row.ytaf-picker-current {
+  border-left-color: #ffffff;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ytaf-ui-container .ytaf-picker-row.ytaf-picker-hl {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }

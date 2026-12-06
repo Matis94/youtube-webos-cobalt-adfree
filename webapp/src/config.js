@@ -17,7 +17,22 @@ const defaultConfig = {
   enableReturnYouTubeDislike: true,
   enableShorts: true,
   qualityPreference: 'auto',
-  oledBlackTheme: false
+  // Appearance (appearance.js, ported from foxi69/youtube-webos)
+  logoStyle: 'default',
+  oledBlackTheme: false,
+  videoShelfOpacity: 100,
+  uiBrightness: 100,
+  // Subtitles (subtitles.js, subtitles-core.mjs; foxi69 + Nuvio's outline)
+  subtitlePosition: 'default',
+  subtitleDelay: 'off',
+  subtitleTranslateLang: 'off',
+  subtitlesAtStart: 'youtube',
+  subtitleTextColor: 'default',
+  subtitleOutline: 'default',
+  subtitleOutlineColor: 'black',
+  subtitleBackground: 'default',
+  subtitleOpacity: 'default',
+  captionStyleBackup: ''
 };
 
 let localConfig = window.__ytafConfigState;

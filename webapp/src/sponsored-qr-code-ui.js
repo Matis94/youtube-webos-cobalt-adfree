@@ -39,8 +39,10 @@ export function userScriptStartSponsoredQrCodeUI() {
     (startupControl && startupControl.parentElement) ||
     (adblockControl && adblockControl.parentElement);
 
-  if (anchor && anchor.parentElement === menuContent) {
-    menuContent.insertBefore(control, anchor.nextSibling);
+  // In the tabbed menu, under Ad blocking on the General page.
+  const page = anchor && anchor.parentElement;
+  if (page && (page === menuContent || menuContent.contains(page))) {
+    page.insertBefore(control, anchor.nextSibling);
   } else {
     menuContent.appendChild(control);
   }

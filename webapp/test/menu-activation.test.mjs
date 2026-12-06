@@ -39,6 +39,10 @@ function setup() {
     getDirectionFromEvent: () => null,
     isGreenKey: () => false,
     getPlaybackRateShortcut: () => 0,
+    menuActivate: () => false,
+    menuDirection() {},
+    menuBack: () => false,
+    openPicker() {},
     save(blocked) {
       writes.push(!blocked);
       renders.push(blocked ? ['Home', 'Subscriptions'] : ['Home', 'Shorts', 'Subscriptions']);

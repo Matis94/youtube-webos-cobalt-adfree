@@ -35,6 +35,8 @@ See the [release notes](https://github.com/RF1705/youtube-webos-cobalt-adfree/re
 - Smooth playback speed switching, including pause/resume and seeking
 - Optional playback quality preference (Auto, highest available, or a 2160p/1440p/1080p cap)
 - Optional Shorts visibility
+- [Logo styles and OLED-Care](docs/oled-care-logo-style.md)
+- [Subtitle appearance, timing and automatic translation](docs/subtitles.md)
 - Optional autostart integration
 - Native starterless Cobalt runtime without the legacy LG Cobalt starter binary
 - LG Magic Remote scroll wheel integration

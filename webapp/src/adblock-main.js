@@ -17,7 +17,11 @@ import { userScriptStartReturnYouTubeDislike } from './returnyoutubedislike.js';
 import { resetAutoLogin } from './auto-login.js';
 import { installQualityPreference } from './quality-preference.mjs';
 import { userScriptStartOledBlackTheme } from './oled-black-theme.js';
-
+import { initAppearance } from './appearance.js';
+import { initSubtitles } from './subtitles.js';
+import { installWatchSettingsVideo } from './watch-settings-video.mjs';
+// The logo/OLED-Care rules as a stylesheet file (Cobalt applies these).
+import './appearance.generated.css';
 console.info('[ytaf] adblock-main.js LOADED, all imports successful');
 
 console.info('[ytaf] adblock-main.js LOADED, imports ready');
@@ -107,10 +111,24 @@ export async function startUserScript() {
   }
 
   try {
+    // Logo and OLED-Care rules before anything else, so YouTube's first
+    // header paint already uses them.
+    initAppearance(userScriptStartOledBlackTheme());
+  } catch (err) {
+    console.warn('[ytaf] Failed to start appearance options:', err);
+  }
+
+  try {
+    initSubtitles();
+  } catch (err) {
+    console.warn('[ytaf] Failed to start subtitle options:', err);
+  }
+
+  try {
+    installWatchSettingsVideo();
     userScriptStartUI();
     userScriptStartShortsBlockUI();
     userScriptStartSponsoredQrCodeUI();
-    userScriptStartOledBlackTheme();
     if (
       installQualityPreference(window, () =>
         configRead('qualityPreference')

@@ -2,6 +2,29 @@ import './choiceTools.css';
 
 let choiceTabIndex = 100;
 const choices = {};
+// Set by the menu: OK or a click opens its list instead of cycling.
+let opener = null;
+
+function setOpener(fn) {
+  opener = fn;
+}
+
+function get(name) {
+  const entry = choices[name];
+  return entry ? { value: entry.value, options: entry.options.slice() } : null;
+}
+
+/** Picks `value` (one of the options): shown and passed to the callback. */
+function set(name, value) {
+  const entry = choices[name];
+  const control = document.querySelector('#' + name);
+  if (!entry || !entry.options.some((option) => option.value === value)) return false;
+  if (entry.value === value) return true;
+  entry.value = value;
+  if (control) render(control);
+  if (entry.callback) entry.callback(entry.value);
+  return true;
+}
 
 function render(control) {
   const entry = choices[control.id];
@@ -53,7 +76,8 @@ function add(name, label, value, options, callback = null) {
         event.stopPropagation();
         return;
       }
-      cycle(name);
+      if (opener) opener(name);
+      else cycle(name);
     },
     true
   );
@@ -64,4 +88,4 @@ function add(name, label, value, options, callback = null) {
   return wrapper;
 }
 
-export const choiceTools = { add, cycle };
+export const choiceTools = { add, cycle, get, set, setOpener };

@@ -56,9 +56,9 @@
 }
 
 .toggler-wrapper.ytaf-focused {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(68, 204, 102, 0.82);
-  box-shadow: 0 0 0 2px rgba(68, 204, 102, 0.2);
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: none;
   transform: translateX(2px);
 }
 
@@ -67,10 +67,15 @@
 }
 
 .toggler-wrapper [type='checkbox'][checked='checked'] .toggler-slider {
-  background: linear-gradient(180deg, #5dea82, #2bbd52);
-  box-shadow:
-    0 0 16px rgba(68, 204, 102, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  background: #f1f1f1;
+  box-shadow: none;
+}
+
+.toggler-wrapper
+  [type='checkbox'][checked='checked']
+  .toggler-slider
+  .toggler-knob {
+  background-color: #0f0f0f;
 }
 
 /* .ytaf-ui-container .toggler-slider:focus {

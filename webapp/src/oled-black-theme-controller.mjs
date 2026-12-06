@@ -1,6 +1,7 @@
 export const OLED_BLACK_THEME_CONFIG_KEY = 'oledBlackTheme';
 export const OLED_BLACK_THEME_CLASS = 'ytaf-oled-black';
 export const OLED_PREVIEW_PLAYING_CLASS = 'ytaf-oled-preview-playing';
+export const OLED_APPEARANCE_CLASS = 'oled-theme-active';
 
 function isPlaybackPage(doc) {
   const body = doc && doc.body;
@@ -14,26 +15,28 @@ function isPlaybackPage(doc) {
   );
 }
 
-function isPlayingVideoElement(node) {
+function isPlayingVideoElement(node, view) {
   if (!node || node.paused || node.ended || node.error) {
     return false;
   }
   if (typeof node.getBoundingClientRect === 'function') {
     const rect = node.getBoundingClientRect();
-    if (rect && !(rect.width > 0 && rect.height > 0)) {
+    if (rect && (!(rect.width > 0 && rect.height > 0) ||
+        rect.bottom <= 0 || rect.right <= 0 ||
+        (view && (rect.top >= view.innerHeight || rect.left >= view.innerWidth)))) {
       return false;
     }
   }
   return true;
 }
 
-function hasPlayingPreviewVideo(doc) {
+export function hasPlayingPreviewVideo(doc) {
   if (!doc || typeof doc.querySelectorAll !== 'function' || isPlaybackPage(doc)) {
     return false;
   }
   const videos = doc.querySelectorAll('video');
   for (let i = 0; i < videos.length; i += 1) {
-    if (isPlayingVideoElement(videos[i])) {
+    if (isPlayingVideoElement(videos[i], doc.defaultView)) {
       return true;
     }
   }
@@ -53,6 +56,7 @@ export function applyOledBlackTheme(enabled, doc) {
   } else {
     root.classList.remove(OLED_BLACK_THEME_CLASS);
     root.classList.remove(OLED_PREVIEW_PLAYING_CLASS);
+    root.classList.remove(OLED_APPEARANCE_CLASS);
   }
 
   return isEnabled;
@@ -70,6 +74,12 @@ export function syncOledPreviewState(enabled, doc) {
     root.classList.add(OLED_PREVIEW_PLAYING_CLASS);
   } else {
     root.classList.remove(OLED_PREVIEW_PLAYING_CLASS);
+  }
+
+  if (enabled && !previewPlaying) {
+    root.classList.add(OLED_APPEARANCE_CLASS);
+  } else {
+    root.classList.remove(OLED_APPEARANCE_CLASS);
   }
 
   return previewPlaying;

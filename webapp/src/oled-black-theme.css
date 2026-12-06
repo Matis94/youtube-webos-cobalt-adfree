@@ -68,31 +68,7 @@ html.ytaf-oled-black body.WEB_PAGE_TYPE_SETTINGS .ytLrGuideResponseGradient {
   background-image: none !important;
 }
 
-/* App settings menu and toast notifications */
-html.ytaf-oled-black .ytaf-ui-container {
-  background-color: #000000 !important;
-  background-image: none !important;
-  border-color: rgba(255, 255, 255, 0.24) !important;
-  box-shadow: none !important;
-}
-
-html.ytaf-oled-black .ytaf-ui-container div.center {
-  background-color: #000000 !important;
-  background-image: none !important;
-  box-shadow: 0 12px 0 #000000 !important;
-}
-
-html.ytaf-oled-black .ytaf-ui-container .toggler-wrapper,
-html.ytaf-oled-black .ytaf-ui-container .choice-wrapper {
-  background-color: #000000 !important;
-}
-
-html.ytaf-oled-black .ytaf-ui-container .toggler-wrapper.ytaf-focused,
-html.ytaf-oled-black .ytaf-ui-container .choice-wrapper.ytaf-focused {
-  background-color: rgba(68, 204, 102, 0.16) !important;
-  border-color: rgba(68, 204, 102, 0.9) !important;
-}
-
+/* App notifications */
 html.ytaf-oled-black .ytaf-notification-container .message {
   background-color: #000000 !important;
   box-shadow: none !important;
