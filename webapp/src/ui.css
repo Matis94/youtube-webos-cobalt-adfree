@@ -211,3 +211,9 @@
   background: rgba(255, 255, 255, 0.22);
   color: #ffffff;
 }
+
+/* Keep Stats for nerds clear of the playback settings on the right. */
+body.WEB_PAGE_TYPE_WATCH ytlr-player .html5-video-info-panel {
+  right: 40rem !important;
+  top: 12rem !important;
+}
