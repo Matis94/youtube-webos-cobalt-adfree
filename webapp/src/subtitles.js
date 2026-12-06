@@ -5,7 +5,9 @@
  * Delay and translation are done in the preload's JSON.parse hook.
  */
 import { configRead, configWrite } from './config.js';
-import { subtitleClasses, allSubtitleClasses } from './subtitles-core.mjs';
+import {
+  subtitleClasses, allSubtitleClasses, SEGMENT, CAPTION_AREA, BOLD_MIN_CLASS, BOLD_MIN_FONT_SIZE
+} from './subtitles-core.mjs';
 
 const SETTING_KEYS = [
   'subtitlePosition',
@@ -27,14 +29,80 @@ export function subtitleSettings() {
   };
 }
 
+// The stylesheet scales the shadows with em. Cobalt has no max() for
+// text-shadow, so mark captions below 32 px for the 2 px minimum rule.
+let boldObserver;
+
+function collectBoldSegments(node, segments) {
+  if (node.nodeType !== 1) return;
+  if (node.matches(SEGMENT)) segments.add(node);
+  const children = node.querySelectorAll(SEGMENT);
+  for (let i = 0; i < children.length; i++) segments.add(children[i]);
+}
+
+function updateBoldMinimum(segments) {
+  const measurements = [];
+  for (const segment of segments) {
+    if (!document.documentElement.contains(segment)) continue;
+    const min = parseFloat(window.getComputedStyle(segment).fontSize) < BOLD_MIN_FONT_SIZE;
+    if (segment.classList.contains(BOLD_MIN_CLASS) !== min) measurements.push([segment, min]);
+  }
+  for (const [segment, min] of measurements) {
+    if (min) segment.classList.add(BOLD_MIN_CLASS);
+    else segment.classList.remove(BOLD_MIN_CLASS);
+  }
+}
+
+function refreshBoldMinimum() {
+  updateBoldMinimum(Array.from(document.querySelectorAll(SEGMENT)));
+}
+
+function isCaptionElement(node) {
+  if (node.matches(SEGMENT)) return true;
+  for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+    if (ancestor.matches(CAPTION_AREA)) return true;
+  }
+  return false;
+}
+
+function watchBoldMinimum(active, root) {
+  if (typeof MutationObserver !== 'function' || typeof window.getComputedStyle !== 'function') return;
+  if (!active && boldObserver) {
+    boldObserver.disconnect();
+    boldObserver = undefined;
+    window.removeEventListener('resize', refreshBoldMinimum);
+    const marked = document.querySelectorAll(`${SEGMENT}.${BOLD_MIN_CLASS}`);
+    for (let i = 0; i < marked.length; i++) marked[i].classList.remove(BOLD_MIN_CLASS);
+  }
+  if (!active || boldObserver) return;
+
+  boldObserver = new MutationObserver((records) => {
+    const segments = new Set();
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (isCaptionElement(record.target)) collectBoldSegments(record.target, segments);
+      } else {
+        const nodes = record.addedNodes;
+        for (let i = 0; i < nodes.length; i++) collectBoldSegments(nodes[i], segments);
+      }
+    }
+    updateBoldMinimum(segments);
+  });
+  boldObserver.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', refreshBoldMinimum);
+  refreshBoldMinimum();
+}
+
 export function applySubtitleClasses() {
   const root = document.documentElement;
   if (!root || !root.classList) return [];
-  const wanted = subtitleClasses(subtitleSettings(), window.innerHeight);
+  const settings = subtitleSettings();
+  const wanted = subtitleClasses(settings, window.innerHeight);
   for (const cls of allSubtitleClasses()) {
     if (wanted.indexOf(cls) === -1) root.classList.remove(cls);
   }
   for (const cls of wanted) root.classList.add(cls);
+  watchBoldMinimum(settings.outline === 'bold', root);
   return wanted;
 }
 

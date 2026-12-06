@@ -177,12 +177,99 @@ test('opacity: 100% adds nothing, 5..95% set opacity; outline colour is Black on
   assert.ok(!css.includes('ytaf-subs-edge-soft-red'));
 });
 
-test('Outline (bold): 8 unblurred copies ±2.75 px at 0.92, scaled at 720p', () => {
-  const parts = boldShadow('#000000').split(/, (?=-?[0-9.]+px )/);
-  assert.equal(parts.length, 8);
-  assert.ok(parts.includes('-2.75px -2.75px rgba(0, 0, 0, 0.92)'));
-  assert.ok(parts.includes('2.75px 0px rgba(0, 0, 0, 0.92)'));
-  assert.ok(boldShadow('#000000', 2 / 3).includes('1.83px 1.83px'));
+test('Outline (bold): eight unblurred 92% black shadows, relative to the font with a 2 px floor', () => {
+  for (const [parts, offset] of [[boldShadow('#000000'), '0.0625em'], [boldShadow('#000000', '2px'), '2px']]) {
+    const offsets = [`-${offset}`, '0px', offset];
+    const expected = offsets.flatMap(x => offsets.filter(y => x !== '0px' || y !== '0px')
+      .map(y => `${x} ${y} rgba(0, 0, 0, 0.92)`));
+    assert.deepEqual(parts.split(/, (?=-?[0-9.]+(?:px|em) )/).sort(), expected.sort());
+  }
   assert.deepEqual(subtitleClasses({ outline: 'bold' }, 1080), ['ytaf-subs-edge-bold-black']);
-  assert.match(subtitleCss(), /html\.ytaf-vp-720\.ytaf-subs-edge-bold-black \.ytp-caption-segment \{ text-shadow: /);
+  const css = subtitleCss();
+  assert.ok(css.includes(`html.ytaf-subs-edge-bold-black .ytp-caption-segment { text-shadow: ${boldShadow('#000000')} !important; }`));
+  assert.ok(css.includes(`html.ytaf-subs-edge-bold-black .ytp-caption-segment.ytaf-subs-bold-min { text-shadow: ${boldShadow('#000000', '2px')} !important; }`));
+  assert.doesNotMatch(css, /html\.ytaf-vp-720\.ytaf-subs-edge-bold-black/);
+});
+
+test('Bold marks small captions on activation, redraw, and font changes, then cleans up when disabled', async () => {
+  const marker = 'ytaf-subs-bold-min';
+  const caption = '.ytp-caption-segment';
+  const area = '.ytp-caption-window-container';
+  const size = new Map();
+  const captions = [];
+  const resizeListeners = new Set();
+  const makeElement = (selector, parentElement) => {
+    const names = new Set();
+    return {
+      nodeType: 1,
+      parentElement,
+      classList: { add: name => names.add(name), remove: name => names.delete(name), contains: name => names.has(name) },
+      matches: test => selector === test,
+      querySelectorAll: test => test === caption && selector === area ? captions : []
+    };
+  };
+  const root = { ...makeElement('html', null), contains: node => captions.includes(node) };
+  const container = makeElement(area, root);
+  const addCaption = (fontSize) => {
+    const line = makeElement(caption, container);
+    captions.push(line);
+    size.set(line, fontSize);
+    return line;
+  };
+  const small = addCaption('24px');
+  const normal = addCaption('44px');
+  const config = { subtitleOutline: 'bold' };
+  let observer;
+  globalThis.window = {
+    innerHeight: 720,
+    __ytafConfigState: config,
+    getComputedStyle: line => ({ fontSize: size.get(line) }),
+    addEventListener: (type, listener) => { if (type === 'resize') resizeListeners.add(listener); },
+    removeEventListener: (type, listener) => { if (type === 'resize') resizeListeners.delete(listener); }
+  };
+  globalThis.document = {
+    documentElement: root,
+    querySelectorAll: selector => selector === caption ? captions : captions.filter(line => line.classList.contains(marker))
+  };
+  globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(target, options) {
+      assert.equal(target, root);
+      assert.deepEqual(options.attributeFilter, ['style']);
+      observer = this;
+    }
+    disconnect() { observer = undefined; }
+  };
+  try {
+    const { applySubtitleClasses } = await import('../src/subtitles.js');
+    applySubtitleClasses();
+    assert.ok(root.classList.contains('ytaf-subs-edge-bold-black'));
+    assert.ok(small.classList.contains(marker));
+    assert.ok(!normal.classList.contains(marker));
+
+    const newSmall = addCaption('31px');
+    observer.callback([{ type: 'childList', addedNodes: [newSmall] }]);
+    assert.ok(newSmall.classList.contains(marker));
+
+    size.set(small, '32px');
+    size.set(normal, '28px');
+    observer.callback([{ type: 'attributes', target: container }]);
+    assert.ok(!small.classList.contains(marker));
+    assert.ok(normal.classList.contains(marker));
+
+    size.set(newSmall, '72px');
+    for (const resize of resizeListeners) resize();
+    assert.ok(!newSmall.classList.contains(marker));
+
+    config.subtitleOutline = 'soft';
+    applySubtitleClasses();
+    assert.equal(observer, undefined);
+    assert.equal(resizeListeners.size, 0);
+    assert.ok(!normal.classList.contains(marker));
+    assert.ok(root.classList.contains('ytaf-subs-edge-soft-black'));
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.MutationObserver;
+  }
 });

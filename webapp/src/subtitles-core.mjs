@@ -18,8 +18,8 @@
  *     ±2.25 px at 1080p, blurred 2.25 px; Black is #222222), Outline (sharp) =
  *     Nuvio Smart TV's edge (text.c bordaNitida/contornoNitido: the glyph grown
  *     by a 2 px disk at 1080p, no blur, coverage r + 1 - distance; Black is
- *     pure #000000), Outline (bold) = ytnative's 8 copies ±2.75 px at 1080p,
- *     no blur, black at 0.92.
+ *     pure #000000), Outline (bold) = 8 unblurred black copies at 92%
+ *     opacity, offset by one sixteenth of the text size with a 2 px minimum.
  *   - Outline colour: Black.
  *   - Background: YouTube's / None / Black 50% / 75% / 100%.
  *   - Opacity: 100% down to 5% in 5% steps (foxi69 Youtube-test).
@@ -357,8 +357,13 @@ export function applySubtitleResponse(value, read, hash, suffix) {
 
 // --- Stylesheet ----------------------------------------------------------------
 
-const SEGMENT = '.ytp-caption-segment';
-const WINDOW = '.ytp-caption-window-container .caption-window';
+export const SEGMENT = '.ytp-caption-segment';
+export const CAPTION_AREA = '.ytp-caption-window-container';
+export const BOLD_MIN_CLASS = 'ytaf-subs-bold-min';
+const BOLD_MIN_OFFSET = 2;
+const BOLD_SIZE_DIVISOR = 16;
+export const BOLD_MIN_FONT_SIZE = BOLD_MIN_OFFSET * BOLD_SIZE_DIVISOR;
+const WINDOW = `${CAPTION_AREA} .caption-window`;
 
 function rgba(hex, alpha) {
   const n = parseInt(hex.slice(1), 16);
@@ -405,24 +410,21 @@ export function softShadow(color, scale = 1) {
   return parts.join(', ');
 }
 
-/**
- * Outline (bold), as ytnative (danzig666/ytnative draw_caption_styled): the
- * glyph copied 8 times, ±2.75 px at 1080p (its size 44 / 16), no blur, each
- * copy at 0.92 opacity.
- */
-export function boldShadow(color, scale = 1) {
-  const o = 2.75 * scale;
+/** Outline (bold): eight unblurred shadows at 92% opacity. */
+export function boldShadow(color, offset = `${1 / BOLD_SIZE_DIVISOR}em`) {
+  const offsets = [`-${offset}`, '0px', offset];
+  const ink = rgba(color, 0.92);
   const parts = [];
-  for (const dy of [-1, 0, 1]) {
-    for (const dx of [-1, 0, 1]) {
-      if (!dx && !dy) continue;
-      parts.push(`${px(dx * o)} ${px(dy * o)} ${rgba(color, 0.92)}`);
+  for (const y of offsets) {
+    for (const x of offsets) {
+      if (x === '0px' && y === '0px') continue;
+      parts.push(`${x} ${y} ${ink}`);
     }
   }
   return parts.join(', ');
 }
 
-const SHADOWS = { soft: softShadow, sharp: sharpShadow, bold: boldShadow };
+const VIEWPORT_SHADOWS = { soft: softShadow, sharp: sharpShadow };
 
 /** The colour an outline is drawn in: Outline's Black is Stremio's #222222. */
 export function outlineColor(style, colorKey) {
@@ -445,10 +447,15 @@ export function subtitleCss() {
   for (const style of EDGE_STYLES) {
     for (const colorKey of Object.keys(OUTLINE_COLORS)) {
       const color = outlineColor(style, colorKey);
-      const shadow = SHADOWS[style];
       const cls = `html.ytaf-subs-edge-${style}-${colorKey}`;
-      lines.push(`${cls} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[1080])} !important; }`);
-      lines.push(`html.ytaf-vp-720.ytaf-subs-edge-${style}-${colorKey} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[720])} !important; }`);
+      if (style === 'bold') {
+        lines.push(`${cls} ${SEGMENT} { text-shadow: ${boldShadow(color)} !important; }`);
+        lines.push(`${cls} ${SEGMENT}.${BOLD_MIN_CLASS} { text-shadow: ${boldShadow(color, `${BOLD_MIN_OFFSET}px`)} !important; }`);
+      } else {
+        const shadow = VIEWPORT_SHADOWS[style];
+        lines.push(`${cls} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[1080])} !important; }`);
+        lines.push(`html.ytaf-vp-720.ytaf-subs-edge-${style}-${colorKey} ${SEGMENT} { text-shadow: ${shadow(color, VIEWPORTS[720])} !important; }`);
+      }
     }
   }
   for (const [key, value] of Object.entries(BACKGROUNDS)) {
