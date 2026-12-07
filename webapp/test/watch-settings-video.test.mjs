@@ -3,7 +3,7 @@ import test from 'node:test';
 import { installWatchSettingsVideo, keepWatchSettingsVideo } from '../src/watch-settings-video.mjs';
 
 const settings = { uniqueId: 'playback-settings' };
-const quality = { uniqueId: 'CLIENT_OVERLAY_TYPE_VIDEO_QUALITY' };
+const quality = { uniqueId: 'quality-selector' };
 const comments = { uniqueId: 'video-comments' };
 
 function fixture(page = 'WEB_PAGE_TYPE_WATCH') {
@@ -63,7 +63,7 @@ test('an immutable feature configuration falls back to the native menu', () => {
   assert.deepEqual(seen, [true]);
 });
 
-test('the overlay stage is hooked on mount and rebound if YouTube replaces it', () => {
+test('the overlay stage tracks settings appearance and rebinds when replaced', () => {
   const { doc, view, stage, seen } = fixture();
   const next = fixture();
   let activeElement = null;
@@ -74,7 +74,24 @@ test('the overlay stage is hooked on mount and rebound if YouTube replaces it', 
     assert.equal(selector, 'yt-unified-overlay-stage');
     return activeElement;
   };
-  doc.documentElement = { contains: element => element === activeElement };
+  const rootClasses = new Set();
+  const settingsClass = 'ytaf-playback-settings-open';
+  let updateOverlayStack;
+  let unsubscribed = false;
+  doc.documentElement = {
+    contains: element => element === activeElement,
+    classList: {
+      add: name => rootClasses.add(name),
+      remove: name => rootClasses.delete(name)
+    }
+  };
+  stage.Pa = {
+    on(event, listener) {
+      assert.equal(event, 'stack_updated');
+      updateOverlayStack = listener;
+      return () => { unsubscribed = true; };
+    }
+  };
   doc.addEventListener = (name, callback) => { events[name] = callback; };
   view.addEventListener = (name, callback) => { events[name] = callback; };
   view.MutationObserver = class {
@@ -91,9 +108,24 @@ test('the overlay stage is hooked on mount and rebound if YouTube replaces it', 
   stage.open(settings);
   assert.deepEqual(seen, [false]);
 
+  const openSettings = { overlay: settings, isVisible: true };
+  updateOverlayStack([openSettings]);
+  assert.ok(rootClasses.has(settingsClass));
+  updateOverlayStack([{ overlay: quality, isVisible: true }]);
+  assert.ok(rootClasses.has(settingsClass));
+  updateOverlayStack([openSettings, { overlay: comments, isVisible: true }]);
+  assert.ok(!rootClasses.has(settingsClass));
+  updateOverlayStack([openSettings, { overlay: comments, isVisible: false }]);
+  assert.ok(rootClasses.has(settingsClass));
+  updateOverlayStack([]);
+  assert.ok(!rootClasses.has(settingsClass));
+  updateOverlayStack([openSettings]);
+
   next.stage.open = () => { assert.equal(view.tectonicConfig.featureSwitches.isSqueezebackCapable, false); };
   activeElement = { __instance: next.stage };
   events.hashchange();
   assert.equal(connected, false);
+  assert.ok(unsubscribed);
+  assert.ok(!rootClasses.has(settingsClass));
   next.stage.open(settings);
 });

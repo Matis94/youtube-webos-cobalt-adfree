@@ -212,8 +212,43 @@
   color: #ffffff;
 }
 
-/* Keep Stats for nerds clear of the playback settings on the right. */
-body.WEB_PAGE_TYPE_WATCH ytlr-player .html5-video-info-panel {
-  right: 40rem !important;
+/* Cobalt moves the stats panel into a sibling layer under body. */
+body.WEB_PAGE_TYPE_WATCH .html5-video-info-panel {
+  left: 4rem !important;
+  right: auto !important;
   top: 12rem !important;
+}
+
+/* Focus in the native playback settings, including the back button. */
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-menu-item.hpbH0e,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.iM3bAd.BZ345e,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.JNVg0c.BZ345e .bWcqr {
+  background-color: #373737 !important;
+  color: #e0e0e0 !important;
+}
+
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-menu-item.hpbH0e .ogPp5e,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.BZ345e .mRhfIb,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.BZ345e .j5U2Ge {
+  color: #e0e0e0 !important;
+}
+
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-menu-item.hpbH0e .hjUkVd,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.BZ345e .JlHvNe,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.BZ345e .UzTcYd,
+html.ytaf-oled-black.ytaf-playback-settings-open body.WEB_PAGE_TYPE_WATCH yt-unified-overlay-stage ytlr-button.BZ345e .EEh3sf {
+  color: #bfbfbf !important;
+}
+
+/* Recolor the tile focus ring, including while its video preview is playing. */
+html.ytaf-oled-black #container ytlr-tile-renderer.HTybHf .DC68Tc:after,
+html.ytaf-oled-black #container ytlr-tile-renderer.HTybHf:after,
+html.ytaf-oled-black #container ytlr-tile-renderer.HTybHf.TKNJFc.CGRxHb.LZG1pb .DC68Tc:before,
+html.ytaf-oled-black #container yt-lockup-view-model .vWm97c.SJru8e:after,
+html.ytaf-oled-black #container yt-lockup-view-model .wZ2Qqe.luJVbc:after {
+  border-color: #bfbfbf !important;
+}
+
+html.ytaf-oled-black #container yt-lockup-view-model.hPAIw.NNrYzc.bF7W5e .qk5RXc:after {
+  box-shadow: 0 0 0 .375rem #bfbfbf !important;
 }
